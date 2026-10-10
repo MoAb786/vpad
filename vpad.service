@@ -1,13 +1,16 @@
 [Unit]
 Description=Vpad Local-First Voice Dictation & HUD Agent
+PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
 Type=simple
 WorkingDirectory=%h/Documents/Projects/vpad
+Environment="DISPLAY=:1"
+Environment="PYTHONUNBUFFERED=1"
 ExecStart=/usr/bin/python3 -m apps.desktop.main
 Restart=on-failure
 RestartSec=3
 
 [Install]
-WantedBy=default.target
+WantedBy=graphical-session.target
