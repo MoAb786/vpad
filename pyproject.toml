@@ -17,18 +17,8 @@ dependencies = [
     "pyperclip>=1.8",
 ]
 
-[project.optional-dependencies]
-dev = [
-    "pytest>=8.0",
-    "pytest-mock>=3.14",
-]
-
 [project.scripts]
 vpad = "apps.desktop.main:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-
-[tool.pytest.ini_options]
-testpaths = ["tests/desktop"]
-pythonpath = ["."]
