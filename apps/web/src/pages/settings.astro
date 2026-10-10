@@ -85,8 +85,8 @@ import Base from '../layouts/Base.astro';
           To run Vpad quietly in the background upon logging in so you never need to launch a terminal:
         </p>
         <div class="bg-canvas-pure border-2 border-ink rounded-xl p-4 font-mono text-xs text-ink space-y-2 overflow-x-auto shadow-editorial-pop-sm">
-          <p class="text-muted text-[11px] font-bold"># 1. Enable background user service:</p>
-          <p class="font-bold select-all bg-surface-soft p-2 rounded border border-ink/20">systemctl --user enable --now vpad.service</p>
+          <p class="text-muted text-[11px] font-bold"># 1. One-click setup (configures systemd service + autostart):</p>
+          <p class="font-bold select-all bg-surface-soft p-2 rounded border border-ink/20">./setup.sh</p>
           <p class="text-muted text-[11px] font-bold mt-2"># 2. Or launch as desktop app from your application launcher (AppImage / .desktop file)</p>
         </div>
       </div>
