@@ -29,6 +29,10 @@ class IndicatorHUD:
     def show_recording(self) -> None:
         self._cmd_queue.put(("state", "recording"))
 
+    def show_live_partial(self, partial_text: str) -> None:
+        """Display live transcribing text in real-time as user speaks."""
+        self._cmd_queue.put(("partial", partial_text))
+
     def show_transcribing(self) -> None:
         self._cmd_queue.put(("state", "transcribing"))
 
@@ -119,10 +123,20 @@ class IndicatorHUD:
                 elif val == "transcribing":
                     self._frame.config(highlightbackground="#6366f1")
                     self._dot_label.config(text="⏳", fg="#a5b4fc")
-                    self._text_label.config(text="Transcribing audio…", fg="#e0e7ff")
+                    self._text_label.config(text="Finalizing…", fg="#e0e7ff")
                     self._show_window()
                 elif val == "idle":
                     self._hide_window()
+
+            elif action == "partial":
+                preview = val.strip()
+                if len(preview) > 42:
+                    preview = "…" + preview[-40:]
+                display_str = f'"{preview}"' if preview else "Listening…"
+                self._frame.config(highlightbackground="#f59e0b")
+                self._dot_label.config(text="🎙", fg="#f59e0b")
+                self._text_label.config(text=display_str, fg="#fef3c7")
+                self._show_window()
 
             elif action == "success":
                 preview = val.strip()

@@ -51,6 +51,32 @@ class Recorder:
             self._stream.start()
             self.is_recording = True
 
+    def peek_audio(self) -> np.ndarray:
+        """
+        Return all audio captured so far without stopping the recording stream.
+        Useful for real-time live preview and incremental transcription.
+        """
+        with self._lock:
+            if not self.is_recording or self._stream is None:
+                return np.array([], dtype=DTYPE)
+
+        # Snapshot chunks currently in queue
+        temp_list: list[np.ndarray] = []
+        try:
+            # Drain non-blocking and store
+            while not self._audio_queue.empty():
+                temp_list.append(self._audio_queue.get_nowait())
+        except Exception:
+            pass
+
+        # Re-queue drained chunks so stop() still has the complete buffer
+        for chunk in temp_list:
+            self._audio_queue.put(chunk)
+
+        if not temp_list:
+            return np.array([], dtype=DTYPE)
+        return np.concatenate(temp_list, axis=0).flatten()
+
     def stop(self) -> np.ndarray:
         """Stop recording and return the full audio buffer as float32 1-D array."""
         with self._lock:

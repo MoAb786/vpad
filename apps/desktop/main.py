@@ -41,17 +41,46 @@ class Agent:
         self._sync = SyncWorker(self._db)
         self._hotkey = HotkeyController()
         self._indicator = IndicatorHUD()
+        self._live_thread: threading.Thread | None = None
+        self._live_stop = threading.Event()
+
+    def _live_stream_loop(self) -> None:
+        """
+        Background loop running while recording is active.
+        Peeks recent audio and streams live partial transcription to the HUD.
+        """
+        last_text = ""
+        while not self._live_stop.is_set():
+            time.sleep(0.4)  # stream preview every ~400ms
+            if not self._recording or self._live_stop.is_set():
+                break
+
+            try:
+                audio_snapshot = self._recorder.peek_audio()
+                # Only transcribe if we have at least 0.5s of audio
+                if audio_snapshot.size > 8000:
+                    partial_text, _ = self._transcriber.transcribe(audio_snapshot)
+                    if partial_text and partial_text != last_text:
+                        last_text = partial_text
+                        self._indicator.show_live_partial(partial_text)
+            except Exception:
+                pass
 
     def _on_hotkey(self) -> None:
         """Called from pynput listener thread — must be short."""
         if not self._recording:
-            print("🔴 Recording…", flush=True)
+            print("🔴 Recording… (Speak naturally)", flush=True)
             self._indicator.show_recording()
             self._recorder.start()
             self._recording = True
+            # Start live preview stream
+            self._live_stop.clear()
+            self._live_thread = threading.Thread(target=self._live_stream_loop, daemon=True, name="live-stream")
+            self._live_thread.start()
         else:
             self._recording = False
-            print("⏳ Transcribing…", flush=True)
+            self._live_stop.set()
+            print("⏳ Transcribing final…", flush=True)
             self._indicator.show_transcribing()
             audio = self._recorder.stop()
 
