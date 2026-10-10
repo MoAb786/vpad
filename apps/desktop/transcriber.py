@@ -7,6 +7,7 @@ It runs synchronously but is fast enough on CPU with tiny.en (< 3s typical).
 """
 from __future__ import annotations
 
+import os
 import threading
 
 import numpy as np
@@ -25,14 +26,18 @@ class Transcriber:
     def _load(self) -> None:
         print(f"[transcriber] Loading model '{config.model}'…", flush=True)
         try:
+            # Use all available CPU cores for int8 inference
+            threads = min(4, os.cpu_count() or 4)
             self._model = WhisperModel(
                 config.model,
                 device="cpu",
                 compute_type="int8",  # quantised — 2× faster on CPU, minimal quality loss
+                cpu_threads=threads,
+                num_workers=1,
             )
             self._ready.set()
             print(
-                f"[transcriber] Model '{config.model}' loaded. "
+                f"[transcriber] Model '{config.model}' loaded ({threads} CPU threads). "
                 f"Press '{config.hotkey}' to toggle recording.",
                 flush=True,
             )
@@ -65,18 +70,21 @@ class Transcriber:
             audio = audio / max_val * 0.95
 
         language = None if config.language == "auto" else config.language
+        # Optimized for instant low-latency transcription:
+        # beam_size=1 (greedy decoding) is 3-5x faster than beam_size=5 with virtually identical quality
         segments, info = self._model.transcribe(
             audio,
             language=language,
-            beam_size=5,
-            best_of=5,
+            beam_size=1,
+            best_of=1,
             temperature=0.0,
             condition_on_previous_text=False,  # Stops repetitive hallucination loops
-            repetition_penalty=1.2,           # Penalizes repeated phrases like "oh, oh, oh"
+            repetition_penalty=1.1,           # Penalizes repetition
             no_repeat_ngram_size=3,            # Forbids 3-word duplicate ngrams
             vad_filter=True,                   # Skips silent noise
-            vad_parameters={"min_silence_duration_ms": 300},
+            vad_parameters={"min_silence_duration_ms": 250},
         )
         text = " ".join(seg.text for seg in segments).strip()
         detected = info.language if info else "unknown"
         return text, detected
+
