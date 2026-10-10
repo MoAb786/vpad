@@ -1,0 +1,3 @@
+-- Local development seed — only for supabase local dev (supabase start)
+-- DO NOT run against production.
+-- Insert demo data for local testing if desired.
