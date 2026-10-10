@@ -125,6 +125,8 @@ class IndicatorHUD:
                     self._dot_label.config(text="⏳", fg="#181d26", bg="#f6f2e9")
                     self._text_label.config(text="Finalizing text…", fg="#181d26", bg="#f6f2e9")
                     self._show_window()
+                    # Safety auto-dismiss if transcription worker stalls
+                    self._auto_hide_timer = self._root.after(8000, self._hide_window)
                 elif val == "idle":
                     self._hide_window()
 
