@@ -178,6 +178,23 @@ import SyncStatus from '../components/SyncStatus.astro';
       </div>
     </div>
   </div>
+
+  <!-- Custom Confirmation Dialog (Replaces native browser Chrome popup) -->
+  <div id="confirm-dialog" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm">
+    <div class="bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-7 shadow-editorial-pop max-w-sm w-full">
+      <div class="w-10 h-10 rounded-xl bg-signature-coral text-white flex items-center justify-center mb-3 border-2 border-ink shadow-editorial-pop-sm">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+        </svg>
+      </div>
+      <h3 id="confirm-title" class="font-display font-black text-ink text-lg">Delete transcription?</h3>
+      <p id="confirm-desc" class="text-xs text-muted mt-1 leading-relaxed">This action will remove the transcription from your archive.</p>
+      <div class="mt-6 flex justify-end gap-2.5">
+        <button id="confirm-cancel-btn" class="px-4 py-2 bg-canvas-pure hover:bg-surface-soft border-2 border-ink text-xs font-bold text-ink rounded-xl shadow-editorial-pop-sm">Cancel</button>
+        <button id="confirm-ok-btn" class="px-5 py-2 bg-signature-coral hover:bg-signature-coral-dark text-white text-xs font-bold uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm">Delete</button>
+      </div>
+    </div>
+  </div>
 </Base>
 
 <script>
@@ -191,6 +208,33 @@ import SyncStatus from '../components/SyncStatus.astro';
   } from '../lib/idb';
 
   let localCache: CachedTranscription[] = [];
+  let confirmCallback: (() => Promise<void>) | null = null;
+
+  const confirmModal = document.getElementById('confirm-dialog');
+  const confirmTitle = document.getElementById('confirm-title');
+  const confirmDesc = document.getElementById('confirm-desc');
+  const confirmCancel = document.getElementById('confirm-cancel-btn');
+  const confirmOk = document.getElementById('confirm-ok-btn');
+
+  function openConfirm(title: string, desc: string, onOk: () => Promise<void>) {
+    if (confirmTitle) confirmTitle.textContent = title;
+    if (confirmDesc) confirmDesc.textContent = desc;
+    confirmCallback = onOk;
+    confirmModal?.classList.remove('hidden');
+  }
+
+  confirmCancel?.addEventListener('click', () => {
+    confirmModal?.classList.add('hidden');
+    confirmCallback = null;
+  });
+
+  confirmOk?.addEventListener('click', async () => {
+    confirmModal?.classList.add('hidden');
+    if (confirmCallback) {
+      await confirmCallback();
+      confirmCallback = null;
+    }
+  });
 
   async function loadRecent() {
     const listEl = document.getElementById('transcription-list');
@@ -273,13 +317,14 @@ import SyncStatus from '../components/SyncStatus.astro';
       btn.addEventListener('click', async (e) => {
         const id = (e.currentTarget as HTMLElement).getAttribute('data-delete-id');
         if (!id) return;
-        if (!confirm('Delete this transcription?')) return;
-        try {
-          await supabase.from('transcriptions').delete().eq('id', id);
-        } catch (_) {}
-        await deleteCachedTranscription(id);
-        localCache = localCache.filter(t => t.id !== id);
-        loadRecent();
+        openConfirm('Delete this transcription?', 'This action will delete the transcription from your recent dictations.', async () => {
+          try {
+            await supabase.from('transcriptions').delete().eq('id', id);
+          } catch (_) {}
+          await deleteCachedTranscription(id);
+          localCache = localCache.filter(t => t.id !== id);
+          loadRecent();
+        });
       });
     });
   }
@@ -291,16 +336,22 @@ import SyncStatus from '../components/SyncStatus.astro';
     if (charCounter) charCounter.textContent = `${bodyInput.value.length} chars`;
   });
 
-  document.getElementById('notepad-copy-btn')?.addEventListener('click', () => {
+  document.getElementById('notepad-copy-btn')?.addEventListener('click', (e) => {
     if (bodyInput && bodyInput.value) {
       navigator.clipboard.writeText(bodyInput.value);
-      alert('Copied to clipboard!');
+      const target = e.currentTarget as HTMLElement;
+      const originalText = target.innerHTML;
+      target.innerHTML = '<span class="text-xs text-emerald-700 font-bold">✓ Copied!</span>';
+      setTimeout(() => {
+        target.innerHTML = originalText;
+      }, 1500);
     }
   });
 
   document.getElementById('notepad-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const titleInput = document.getElementById('notepad-title') as HTMLInputElement;
+    const saveBtn = document.querySelector('#notepad-form button[type="submit"]') as HTMLElement;
     const title = titleInput.value.trim();
     const body = bodyInput.value.trim();
     if (!title && !body) return;
@@ -331,7 +382,13 @@ import SyncStatus from '../components/SyncStatus.astro';
     titleInput.value = '';
     bodyInput.value = '';
     if (charCounter) charCounter.textContent = '0 chars';
-    alert('Note saved to your workspace!');
+    if (saveBtn) {
+      const orig = saveBtn.textContent;
+      saveBtn.textContent = '✓ Note Saved!';
+      setTimeout(() => {
+        saveBtn.textContent = orig;
+      }, 1500);
+    }
   });
 
   // Supabase Realtime Subscription for live instant updates

@@ -55,14 +55,14 @@ class IndicatorHUD:
         self._root.title("Vpad Dictation Indicator")
         self._root.overrideredirect(True)       # Frameless, no window manager chrome
         self._root.attributes("-topmost", True) # Always on top
-        self._root.config(bg="#0f172a")
+        self._root.config(bg="#f6f2e9")
 
-        # Container frame with border
+        # Container frame with bold editorial border and warm canvas background
         self._frame = tk.Frame(
             self._root,
-            bg="#0f172a",
+            bg="#f6f2e9",
             highlightthickness=2,
-            highlightbackground="#ef4444",
+            highlightbackground="#181d26",
             padx=16,
             pady=8,
         )
@@ -72,8 +72,8 @@ class IndicatorHUD:
             self._frame,
             text="●",
             font=("DejaVu Sans", 14, "bold"),
-            fg="#ef4444",
-            bg="#0f172a",
+            fg="#e24329",
+            bg="#f6f2e9",
         )
         self._dot_label.pack(side="left", padx=(0, 8))
 
@@ -81,8 +81,8 @@ class IndicatorHUD:
             self._frame,
             text="Recording...",
             font=("DejaVu Sans", 10, "bold"),
-            fg="#f8fafc",
-            bg="#0f172a",
+            fg="#181d26",
+            bg="#f6f2e9",
         )
         self._text_label.pack(side="left")
 
@@ -96,7 +96,7 @@ class IndicatorHUD:
         self._root.update_idletasks()
         screen_w = self._root.winfo_screenwidth()
         screen_h = self._root.winfo_screenheight()
-        width = 300
+        width = 360
         height = 48
         x = (screen_w - width) // 2
         y = screen_h - 120
@@ -116,14 +116,14 @@ class IndicatorHUD:
 
             if action == "state":
                 if val == "recording":
-                    self._frame.config(highlightbackground="#ef4444")
-                    self._dot_label.config(text="●", fg="#ef4444")
-                    self._text_label.config(text="Recording… (Ctrl+Space to finish)", fg="#f8fafc")
+                    self._frame.config(bg="#f5e9d4", highlightbackground="#181d26")
+                    self._dot_label.config(text="●", fg="#e24329", bg="#f5e9d4")
+                    self._text_label.config(text="Recording… (Ctrl+Space to stop)", fg="#181d26", bg="#f5e9d4")
                     self._show_window()
                 elif val == "transcribing":
-                    self._frame.config(highlightbackground="#6366f1")
-                    self._dot_label.config(text="⏳", fg="#a5b4fc")
-                    self._text_label.config(text="Finalizing…", fg="#e0e7ff")
+                    self._frame.config(bg="#f6f2e9", highlightbackground="#181d26")
+                    self._dot_label.config(text="⏳", fg="#181d26", bg="#f6f2e9")
+                    self._text_label.config(text="Finalizing text…", fg="#181d26", bg="#f6f2e9")
                     self._show_window()
                 elif val == "idle":
                     self._hide_window()
@@ -133,9 +133,9 @@ class IndicatorHUD:
                 if len(preview) > 42:
                     preview = "…" + preview[-40:]
                 display_str = f'"{preview}"' if preview else "Listening…"
-                self._frame.config(highlightbackground="#f59e0b")
-                self._dot_label.config(text="🎙", fg="#f59e0b")
-                self._text_label.config(text=display_str, fg="#fef3c7")
+                self._frame.config(bg="#f4d35e", highlightbackground="#181d26")
+                self._dot_label.config(text="🎙", fg="#181d26", bg="#f4d35e")
+                self._text_label.config(text=display_str, fg="#181d26", bg="#f4d35e")
                 self._show_window()
 
             elif action == "success":
@@ -143,17 +143,17 @@ class IndicatorHUD:
                 if len(preview) > 30:
                     preview = preview[:27] + "…"
                 text = f'Done: "{preview}"' if preview else "Done!"
-                self._frame.config(highlightbackground="#10b981")
-                self._dot_label.config(text="✓", fg="#10b981")
-                self._text_label.config(text=text, fg="#ecfdf5")
+                self._frame.config(bg="#a8d8c4", highlightbackground="#181d26")
+                self._dot_label.config(text="✓", fg="#0a2e0e", bg="#a8d8c4")
+                self._text_label.config(text=text, fg="#0a2e0e", bg="#a8d8c4")
                 self._show_window()
                 self._auto_hide_timer = self._root.after(1400, self._hide_window)
 
             elif action == "error":
                 msg = val or "No speech detected"
-                self._frame.config(highlightbackground="#f59e0b")
-                self._dot_label.config(text="⚠", fg="#f59e0b")
-                self._text_label.config(text=msg, fg="#fef3c7")
+                self._frame.config(bg="#fcab79", highlightbackground="#181d26")
+                self._dot_label.config(text="⚠", fg="#aa2d00", bg="#fcab79")
+                self._text_label.config(text=msg, fg="#181d26", bg="#fcab79")
                 self._show_window()
                 self._auto_hide_timer = self._root.after(1600, self._hide_window)
 
@@ -185,7 +185,8 @@ class IndicatorHUD:
         if self._is_visible and self._dot_label.cget("text") == "●":
             self._pulse_count += 1
             if self._pulse_count % 2 == 0:
-                self._dot_label.config(fg="#ef4444")
+                self._dot_label.config(fg="#e24329")
             else:
-                self._dot_label.config(fg="#7f1d1d")
+                self._dot_label.config(fg="#aa2d00")
         self._root.after(450, self._pulse_animation)
+

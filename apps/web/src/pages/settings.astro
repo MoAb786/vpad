@@ -92,6 +92,23 @@ import Base from '../layouts/Base.astro';
       </div>
     </div>
   </div>
+
+  <!-- Custom Confirmation Dialog (Replaces native browser Chrome popup) -->
+  <div id="confirm-dialog" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm">
+    <div class="bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-7 shadow-editorial-pop max-w-sm w-full">
+      <div class="w-10 h-10 rounded-xl bg-signature-yellow text-ink flex items-center justify-center mb-3 border-2 border-ink shadow-editorial-pop-sm">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+        </svg>
+      </div>
+      <h3 class="font-display font-black text-ink text-lg">Clear local cache?</h3>
+      <p class="text-xs text-muted mt-1 leading-relaxed">This will clear IndexedDB data in your browser. This will not delete records on your desktop or in Supabase.</p>
+      <div class="mt-6 flex justify-end gap-2.5">
+        <button id="confirm-cancel-btn" class="px-4 py-2 bg-canvas-pure hover:bg-surface-soft border-2 border-ink text-xs font-bold text-ink rounded-xl shadow-editorial-pop-sm">Cancel</button>
+        <button id="confirm-ok-btn" class="px-5 py-2 bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm">Clear Cache</button>
+      </div>
+    </div>
+  </div>
 </Base>
 
 <script>
@@ -134,14 +151,24 @@ import Base from '../layouts/Base.astro';
     window.location.reload();
   });
 
-  document.getElementById('clear-cache-btn')?.addEventListener('click', async () => {
-    if (confirm('Clear local browser cache (IndexedDB)? This will not delete records on your desktop or in Supabase.')) {
-      const db = await getDB();
-      await db.clear('transcriptions');
-      await db.clear('notes');
-      alert('Local browser cache cleared.');
-      window.location.reload();
-    }
+  const confirmModal = document.getElementById('confirm-dialog');
+  const confirmCancel = document.getElementById('confirm-cancel-btn');
+  const confirmOk = document.getElementById('confirm-ok-btn');
+
+  document.getElementById('clear-cache-btn')?.addEventListener('click', () => {
+    confirmModal?.classList.remove('hidden');
+  });
+
+  confirmCancel?.addEventListener('click', () => {
+    confirmModal?.classList.add('hidden');
+  });
+
+  confirmOk?.addEventListener('click', async () => {
+    confirmModal?.classList.add('hidden');
+    const db = await getDB();
+    await db.clear('transcriptions');
+    await db.clear('notes');
+    window.location.reload();
   });
 
   checkSession();

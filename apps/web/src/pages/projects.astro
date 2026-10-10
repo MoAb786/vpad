@@ -21,6 +21,56 @@ import Base from '../layouts/Base.astro';
     </button>
   </div>
 
+  <!-- Custom New Project Modal (Replaces browser prompt) -->
+  <div id="new-project-modal" class="hidden mb-10 p-6 sm:p-8 bg-signature-lilac border-2 border-ink rounded-2xl shadow-editorial-pop transition">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-display font-black text-ink">Create New Workspace</h2>
+      <button id="close-project-modal-x" class="text-ink hover:text-signature-coral text-xs font-mono font-bold px-2 py-1 bg-canvas-pure rounded border border-ink">✕ Close</button>
+    </div>
+    <form id="project-form" class="space-y-4">
+      <input
+        id="project-name-input"
+        type="text"
+        placeholder="Workspace name (e.g. Work, Engineering, Personal, Blog)"
+        required
+        class="w-full bg-canvas-pure border-2 border-ink rounded-xl px-4 py-3 text-sm text-ink font-bold focus:outline-none focus:bg-white transition"
+      />
+      <p id="project-error-msg" class="text-xs text-red-600 font-bold hidden"></p>
+      <div class="flex justify-end gap-3">
+        <button
+          type="button"
+          id="cancel-project-btn"
+          class="px-4 py-2 bg-canvas-pure hover:bg-surface-soft border-2 border-ink text-ink text-xs font-bold rounded-xl transition shadow-editorial-pop-sm"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="px-6 py-2 bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xl border-2 border-ink transition shadow-editorial-pop-sm"
+        >
+          Create Workspace
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Custom Delete Project Dialog -->
+  <div id="delete-project-dialog" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm">
+    <div class="bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-7 shadow-editorial-pop max-w-sm w-full">
+      <div class="w-10 h-10 rounded-xl bg-signature-coral text-white flex items-center justify-center mb-3 border-2 border-ink shadow-editorial-pop-sm">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+        </svg>
+      </div>
+      <h3 class="font-display font-black text-ink text-lg">Delete this workspace?</h3>
+      <p class="text-xs text-muted mt-1 leading-relaxed">Associated notes will have their workspace unlinked.</p>
+      <div class="mt-6 flex justify-end gap-2.5">
+        <button id="cancel-delete-project-btn" class="px-4 py-2 bg-canvas-pure hover:bg-surface-soft border-2 border-ink text-xs font-bold text-ink rounded-xl shadow-editorial-pop-sm">Cancel</button>
+        <button id="ok-delete-project-btn" class="px-5 py-2 bg-signature-coral hover:bg-signature-coral-dark text-white text-xs font-bold uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm">Delete</button>
+      </div>
+    </div>
+  </div>
+
   <div id="projects-list" class="grid grid-cols-1 md:grid-cols-3 gap-6">
     <div class="col-span-full text-center py-16 text-muted text-sm border-2 border-dashed border-ink rounded-2xl bg-canvas-pure">
       Loading projects…
@@ -31,6 +81,7 @@ import Base from '../layouts/Base.astro';
 <script>
   import { supabase } from '../lib/supabase';
   const palette = ['bg-signature-cream', 'bg-signature-peach', 'bg-signature-yellow', 'bg-signature-mint', 'bg-signature-lilac'];
+  let pendingDeleteProjectId: string | null = null;
 
   async function loadProjects() {
     const listEl = document.getElementById('projects-list');
@@ -48,8 +99,19 @@ import Base from '../layouts/Base.astro';
           return `
           <div class="p-6 border-2 border-ink ${bg} rounded-2xl shadow-editorial-pop flex flex-col justify-between group">
             <div>
-              <div class="w-10 h-10 rounded-xl bg-canvas-pure border-2 border-ink flex items-center justify-center text-sm font-mono font-black text-ink mb-4 shadow-editorial-pop-sm">
-                ${p.name.charAt(0).toUpperCase()}
+              <div class="flex items-center justify-between mb-4">
+                <div class="w-10 h-10 rounded-xl bg-canvas-pure border-2 border-ink flex items-center justify-center text-sm font-mono font-black text-ink shadow-editorial-pop-sm">
+                  ${p.name.charAt(0).toUpperCase()}
+                </div>
+                <button
+                  data-delete-project="${p.id}"
+                  title="Delete project"
+                  class="delete-project-btn text-white bg-signature-coral hover:bg-signature-coral-dark p-1.5 rounded-lg border border-ink transition shadow-editorial-pop-sm"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                  </svg>
+                </button>
               </div>
               <h3 class="font-display font-black text-ink text-lg tracking-tight">${p.name}</h3>
               <p class="text-xs text-ink/80 mt-1 font-medium">Created ${new Date(p.created_at).toLocaleDateString()}</p>
@@ -61,36 +123,97 @@ import Base from '../layouts/Base.astro';
           </div>
         `;
         }).join('');
+
+        listEl.querySelectorAll('.delete-project-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            const id = (e.currentTarget as HTMLElement).getAttribute('data-delete-project');
+            if (!id) return;
+            pendingDeleteProjectId = id;
+            document.getElementById('delete-project-dialog')?.classList.remove('hidden');
+          });
+        });
       } else {
         listEl.innerHTML = `
           <div class="col-span-full text-center py-16 text-muted text-sm border-2 border-dashed border-ink rounded-2xl bg-canvas-pure p-8">
-            <p class="font-bold text-ink text-base">No projects created yet.</p>
-            <p class="text-xs text-muted mt-1.5 font-medium">Click "New Project" to organize your dictations by topic or client.</p>
+            <p class="font-bold text-ink text-base">No workspaces created yet.</p>
+            <p class="text-xs text-muted mt-1.5 font-medium">Click "New Project" to organize your notes by topic or client.</p>
           </div>
         `;
       }
     } catch (_) {
       listEl.innerHTML = `
-        <div class="col-span-full text-center py-16 text-muted text-sm border border-dashed border-hairline rounded-xl bg-canvas-pure p-8">
-          <p class="font-medium text-ink">Connect Supabase to create and view projects.</p>
+        <div class="col-span-full text-center py-16 text-muted text-sm border-2 border-dashed border-ink rounded-2xl bg-canvas-pure p-8">
+          <p class="font-bold text-ink">Could not load workspaces.</p>
         </div>
       `;
     }
   }
 
-  document.getElementById('new-project-btn')?.addEventListener('click', async () => {
-    const name = prompt('Project / Workspace name:');
-    if (!name || !name.trim()) return;
+  // Modal open & close
+  const projectModal = document.getElementById('new-project-modal');
+  document.getElementById('new-project-btn')?.addEventListener('click', () => {
+    projectModal?.classList.remove('hidden');
+    (document.getElementById('project-name-input') as HTMLInputElement)?.focus();
+  });
+  document.getElementById('cancel-project-btn')?.addEventListener('click', () => {
+    projectModal?.classList.add('hidden');
+  });
+  document.getElementById('close-project-modal-x')?.addEventListener('click', () => {
+    projectModal?.classList.add('hidden');
+  });
+
+  // Create project submit
+  document.getElementById('project-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('project-name-input') as HTMLInputElement;
+    const errorEl = document.getElementById('project-error-msg');
+    const name = input.value.trim();
+    if (!name) return;
+    if (errorEl) errorEl.classList.add('hidden');
+
+    const { data: { session } } = await supabase.auth.getSession();
+    const currentUserId = session?.user?.id || null;
 
     try {
-      await supabase.from('projects').insert({
+      const { error } = await supabase.from('projects').insert({
         id: crypto.randomUUID(),
-        name: name.trim(),
+        name,
+        user_id: currentUserId,
       });
+      if (error) {
+        if (errorEl) {
+          errorEl.textContent = `Error creating workspace: ${error.message}`;
+          errorEl.classList.remove('hidden');
+        }
+        return;
+      }
+      input.value = '';
+      projectModal?.classList.add('hidden');
       loadProjects();
-    } catch (err) {
-      alert('Could not save project. Check your cloud connection and permissions.');
+    } catch (err: any) {
+      if (errorEl) {
+        errorEl.textContent = `Could not save workspace: ${err.message || err}`;
+        errorEl.classList.remove('hidden');
+      }
     }
+  });
+
+  // Delete project actions
+  document.getElementById('cancel-delete-project-btn')?.addEventListener('click', () => {
+    pendingDeleteProjectId = null;
+    document.getElementById('delete-project-dialog')?.classList.add('hidden');
+  });
+
+  document.getElementById('ok-delete-project-btn')?.addEventListener('click', async () => {
+    if (!pendingDeleteProjectId) return;
+    const id = pendingDeleteProjectId;
+    pendingDeleteProjectId = null;
+    document.getElementById('delete-project-dialog')?.classList.add('hidden');
+
+    try {
+      await supabase.from('projects').delete().eq('id', id);
+    } catch (_) {}
+    loadProjects();
   });
 
   loadProjects();
