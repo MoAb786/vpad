@@ -8,6 +8,7 @@ export interface CachedTranscription {
   id: string;
   text: string;
   language: string;
+  project_id?: string;
   created_at: string;
   sync_status: 'synced' | 'pending';
 }

@@ -34,6 +34,12 @@ import Base from '../layouts/Base.astro';
       />
     </div>
     <div class="flex items-center gap-2">
+      <select
+        id="history-project-filter"
+        class="bg-canvas-pure border-2 border-ink rounded-xl px-3 py-3 text-xs font-bold text-ink shadow-editorial-pop-sm focus:outline-none"
+      >
+        <option value="">All Workspaces</option>
+      </select>
       <span id="stats-counter" class="text-xs font-mono font-bold text-ink px-4 py-3 bg-signature-yellow border-2 border-ink rounded-xl shadow-editorial-pop-sm">0 dictations</span>
     </div>
   </div>
@@ -72,7 +78,14 @@ import Base from '../layouts/Base.astro';
     type CachedTranscription,
   } from '../lib/idb';
 
+  interface Project {
+    id: string;
+    name: string;
+  }
+
   let allTranscriptions: CachedTranscription[] = [];
+  let allProjects: Project[] = [];
+  let selectedFilterProject = '';
   let confirmCallback: (() => Promise<void>) | null = null;
 
   const confirmModal = document.getElementById('confirm-dialog');
@@ -101,7 +114,28 @@ import Base from '../layouts/Base.astro';
     }
   });
 
+  async function loadProjects() {
+    try {
+      const { data } = await supabase.from('projects').select('id, name').order('name');
+      if (data) {
+        allProjects = data;
+        const filterSelect = document.getElementById('history-project-filter') as HTMLSelectElement;
+        if (filterSelect) {
+          filterSelect.innerHTML = '<option value="">All Workspaces</option>' +
+            allProjects.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+          filterSelect.value = selectedFilterProject;
+        }
+      }
+    } catch (_) {}
+  }
+
+  document.getElementById('history-project-filter')?.addEventListener('change', (e) => {
+    selectedFilterProject = (e.target as HTMLSelectElement).value;
+    applyFilters();
+  });
+
   async function loadHistory() {
+    await loadProjects();
     const listEl = document.getElementById('history-list');
     const counterEl = document.getElementById('stats-counter');
     if (!listEl) return;
@@ -109,7 +143,7 @@ import Base from '../layouts/Base.astro';
     try {
       const { data } = await supabase
         .from('transcriptions')
-        .select('id,text,language,created_at')
+        .select('id,text,language,project_id,created_at')
         .order('created_at', { ascending: false })
         .limit(200);
 
@@ -119,8 +153,26 @@ import Base from '../layouts/Base.astro';
     } catch (_) {}
 
     allTranscriptions = await getCachedTranscriptions(200);
-    if (counterEl) counterEl.textContent = `${allTranscriptions.length} dictation${allTranscriptions.length === 1 ? '' : 's'}`;
-    renderList(allTranscriptions);
+    applyFilters();
+  }
+
+  function applyFilters() {
+    const searchInput = document.getElementById('search-input') as HTMLInputElement;
+    const q = searchInput?.value?.toLowerCase() || '';
+
+    let items = allTranscriptions;
+    if (selectedFilterProject) {
+      items = items.filter(t => t.project_id === selectedFilterProject);
+    }
+    if (q) {
+      items = items.filter(t => t.text.toLowerCase().includes(q));
+    }
+
+    const counterEl = document.getElementById('stats-counter');
+    if (counterEl) {
+      counterEl.textContent = `${items.length} dictation${items.length === 1 ? '' : 's'}`;
+    }
+    renderList(items);
   }
 
   function renderList(items: CachedTranscription[]) {
@@ -144,14 +196,27 @@ import Base from '../layouts/Base.astro';
       return;
     }
 
-    listEl.innerHTML = items.map(item => `
+    listEl.innerHTML = items.map(item => {
+      const projectOptions = allProjects.map(p => 
+        `<option value="${p.id}" ${item.project_id === p.id ? 'selected' : ''}>${p.name}</option>`
+      ).join('');
+
+      return `
       <div id="card-${item.id}" class="border-2 border-ink bg-canvas-pure hover:bg-signature-cream/20 rounded-2xl p-6 transition shadow-editorial-pop group">
-        <div class="flex items-center justify-between text-xs text-muted mb-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-muted mb-3 gap-2">
           <div class="flex items-center gap-2.5">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-ink animate-pulse"></span>
             <span class="font-mono font-bold text-ink">${new Date(item.created_at).toLocaleString()}</span>
           </div>
           <div class="flex items-center gap-2">
+            <select
+              data-assign-project="${item.id}"
+              class="assign-project-select bg-canvas-pure border border-ink rounded-lg px-2 py-1 font-mono text-[11px] font-bold text-ink focus:outline-none"
+              title="Organize into Workspace"
+            >
+              <option value="">📁 No Workspace</option>
+              ${projectOptions}
+            </select>
             <span class="px-2 py-0.5 rounded bg-signature-mint border border-ink font-mono text-[10px] uppercase font-bold text-ink shadow-editorial-pop-sm">${item.language || 'en'}</span>
             <button
               data-copy-text="${encodeURIComponent(item.text)}"
@@ -175,7 +240,8 @@ import Base from '../layouts/Base.astro';
         </div>
         <p class="text-ink text-base font-medium leading-relaxed whitespace-pre-wrap">${item.text}</p>
       </div>
-    `).join('');
+    `;
+    }).join('');
 
     // Attach click listeners to copy
     listEl.querySelectorAll('.copy-btn').forEach(btn => {
@@ -187,6 +253,29 @@ import Base from '../layouts/Base.astro';
         setTimeout(() => {
           (e.currentTarget as HTMLElement).innerHTML = originalHtml;
         }, 1200);
+      });
+    });
+
+    // Attach project assignment listeners
+    listEl.querySelectorAll('.assign-project-select').forEach(select => {
+      select.addEventListener('change', async (e) => {
+        const sel = e.target as HTMLSelectElement;
+        const transcriptId = sel.getAttribute('data-assign-project');
+        const projId = sel.value || null;
+        if (!transcriptId) return;
+
+        try {
+          await supabase.from('transcriptions').update({ project_id: projId }).eq('id', transcriptId);
+        } catch (_) {}
+
+        const item = allTranscriptions.find(t => t.id === transcriptId);
+        if (item) {
+          item.project_id = projId || undefined;
+          await cacheTranscriptions([item]);
+        }
+        if (selectedFilterProject && selectedFilterProject !== projId) {
+          applyFilters();
+        }
       });
     });
 
@@ -208,9 +297,7 @@ import Base from '../layouts/Base.astro';
     } catch (_) {}
     await deleteCachedTranscription(id);
     allTranscriptions = allTranscriptions.filter(t => t.id !== id);
-    const counterEl = document.getElementById('stats-counter');
-    if (counterEl) counterEl.textContent = `${allTranscriptions.length} dictation${allTranscriptions.length === 1 ? '' : 's'}`;
-    renderList(allTranscriptions);
+    applyFilters();
   }
 
   document.getElementById('clear-all-btn')?.addEventListener('click', async () => {
@@ -223,16 +310,12 @@ import Base from '../layouts/Base.astro';
       } catch (_) {}
       await clearCachedTranscriptions();
       allTranscriptions = [];
-      const counterEl = document.getElementById('stats-counter');
-      if (counterEl) counterEl.textContent = '0 dictations';
-      renderList(allTranscriptions);
+      applyFilters();
     });
   });
 
-  document.getElementById('search-input')?.addEventListener('input', (e) => {
-    const q = (e.target as HTMLInputElement).value.toLowerCase();
-    const filtered = allTranscriptions.filter(t => t.text.toLowerCase().includes(q));
-    renderList(filtered);
+  document.getElementById('search-input')?.addEventListener('input', () => {
+    applyFilters();
   });
 
   // Realtime Cloud changes

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Vpad Voice Dictation
+Comment=Local-first voice dictation agent that types anywhere
+Exec=python3 -m apps.desktop.main
+Path=%h/Documents/Projects/vpad
+Terminal=false
+Icon=audio-input-microphone
+Categories=Utility;Audio;Office;
+StartupNotify=false
