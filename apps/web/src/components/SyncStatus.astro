@@ -1,0 +1,32 @@
+---
+---
+<div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-canvas-pure border-2 border-ink shadow-editorial-pop-sm text-xs font-bold text-ink">
+  <span id="sync-indicator" class="relative flex h-2.5 w-2.5">
+    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border border-ink"></span>
+  </span>
+  <span id="sync-text" class="text-ink font-mono text-[11px] uppercase tracking-wider">Sync Active</span>
+</div>
+
+<script>
+  window.addEventListener('online', () => {
+    const indicator = document.getElementById('sync-indicator');
+    const text = document.getElementById('sync-text');
+    if (indicator) {
+      indicator.innerHTML = `
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+      `;
+    }
+    if (text) text.textContent = 'Real-time sync active';
+  });
+
+  window.addEventListener('offline', () => {
+    const indicator = document.getElementById('sync-indicator');
+    const text = document.getElementById('sync-text');
+    if (indicator) {
+      indicator.innerHTML = '<span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>';
+    }
+    if (text) text.textContent = 'Offline (local cache)';
+  });
+</script>

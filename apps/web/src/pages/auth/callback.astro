@@ -1,0 +1,25 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+<Base title="Signing In…">
+  <div class="text-center mt-24">
+    <div class="inline-block animate-spin w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full mb-4"></div>
+    <h1 class="text-xl font-bold text-white">Completing sign in…</h1>
+    <p class="text-sm text-slate-400 mt-1">Redirecting you to the dashboard</p>
+  </div>
+</Base>
+
+<script>
+  import { supabase } from '../../lib/supabase';
+
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' || session) {
+      window.location.href = '/';
+    }
+  });
+
+  // Fallback timeout in case onAuthStateChange is not triggered
+  setTimeout(() => {
+    window.location.href = '/';
+  }, 2500);
+</script>

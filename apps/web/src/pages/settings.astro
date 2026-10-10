@@ -1,0 +1,148 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Settings" activeNav="settings">
+  <div class="max-w-3xl mx-auto">
+    <div class="mb-8 border-b-2 border-hairline-soft pb-6">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded bg-signature-yellow text-ink text-xs font-mono font-bold uppercase tracking-wider mb-2 border border-ink shadow-editorial-pop-sm">
+        Preferences
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">System Settings</h1>
+      <p class="text-body text-base mt-1.5 font-normal">Manage your cloud account, desktop agent configuration, and local cache</p>
+    </div>
+
+    <div class="space-y-6">
+      <!-- Account & Auth -->
+      <div class="p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop">
+        <div class="flex items-start justify-between">
+          <div>
+            <h2 class="text-lg font-display font-black text-ink">Cloud Identity & Session</h2>
+            <p class="text-xs text-muted mt-0.5 font-medium">Your signed-in Supabase session for multi-device sync</p>
+          </div>
+          <div id="session-badge" class="px-3 py-1 rounded-lg bg-surface-soft border border-ink text-xs font-mono font-bold text-body">Checking…</div>
+        </div>
+
+        <div id="account-info" class="text-sm text-body font-medium mt-4 p-4 bg-signature-cream border-2 border-ink rounded-xl">
+          Verifying session status…
+        </div>
+
+        <div class="mt-5 flex gap-3">
+          <a
+            id="signin-link"
+            href="/auth/login"
+            class="px-5 py-2.5 bg-signature-coral hover:bg-signature-coral-dark text-white text-xs font-bold uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm inline-block transition"
+          >
+            Sign In with Magic Link
+          </a>
+          <button
+            id="signout-btn"
+            class="hidden px-5 py-2.5 bg-canvas-pure text-signature-coral hover:bg-signature-coral hover:text-white border-2 border-ink text-xs font-bold uppercase tracking-wider rounded-xl shadow-editorial-pop-sm transition"
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      <!-- Desktop Agent Specifications -->
+      <div class="p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop">
+        <h2 class="text-lg font-display font-black text-ink mb-1">Desktop Agent Configuration</h2>
+        <p class="text-xs text-muted mb-4 font-medium">Settings running on your local machine via environment variables</p>
+
+        <dl class="divide-y-2 divide-hairline-soft text-xs">
+          <div class="flex items-center justify-between py-3">
+            <dt class="font-bold text-ink">Global Hotkey Shortcut</dt>
+            <dd class="font-mono font-black bg-signature-yellow border border-ink px-2.5 py-1 rounded text-ink shadow-editorial-pop-sm">Ctrl + Space</dd>
+          </div>
+          <div class="flex items-center justify-between py-3">
+            <dt class="font-bold text-ink">Speech Recognition Model</dt>
+            <dd class="font-mono font-bold text-ink bg-surface-soft px-2 py-0.5 rounded border border-ink">faster-whisper base.en (CPU int8)</dd>
+          </div>
+          <div class="flex items-center justify-between py-3">
+            <dt class="font-bold text-ink">Text Injection Engine</dt>
+            <dd class="text-ink font-semibold">xdotool (X11) / Clipboard fallback</dd>
+          </div>
+          <div class="flex items-center justify-between py-3">
+            <dt class="font-bold text-ink">Local Outbox Database</dt>
+            <dd class="font-mono text-ink bg-signature-cream px-2 py-0.5 rounded border border-ink text-[11px]">~/.local/share/vpad/vpad.db</dd>
+          </div>
+          <div class="flex items-center justify-between py-3">
+            <dt class="font-bold text-ink">Cloud Realtime Sync</dt>
+            <dd class="font-bold text-emerald-800 bg-emerald-100 border border-ink px-2.5 py-0.5 rounded flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span>Enabled & Active</span>
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Local Cache -->
+      <div class="p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop">
+        <h2 class="text-lg font-display font-black text-ink mb-1">Browser Offline Cache (IndexedDB)</h2>
+        <p class="text-xs text-muted mb-4 font-medium">The PWA caches recent notes and dictations locally for offline resilience</p>
+
+        <div class="flex items-center justify-between pt-2">
+          <span class="text-xs text-body font-medium">Clear IndexedDB cache and reload</span>
+          <button
+            id="clear-cache-btn"
+            class="px-4 py-2 bg-canvas-pure hover:bg-surface-soft border-2 border-ink text-xs font-bold text-ink rounded-xl transition shadow-editorial-pop-sm uppercase tracking-wider"
+          >
+            Clear Browser Cache
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { supabase } from '../lib/supabase';
+  import { getDB } from '../lib/idb';
+
+  async function checkSession() {
+    const infoEl = document.getElementById('account-info');
+    const badgeEl = document.getElementById('session-badge');
+    const signinLink = document.getElementById('signin-link');
+    const signoutBtn = document.getElementById('signout-btn');
+    if (!infoEl) return;
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session && session.user) {
+        if (badgeEl) {
+          badgeEl.textContent = 'Authenticated';
+          badgeEl.className = 'px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-mono font-medium';
+        }
+        infoEl.innerHTML = `Signed in as <strong class="text-ink font-semibold">${session.user.email}</strong>`;
+        signinLink?.classList.add('hidden');
+        signoutBtn?.classList.remove('hidden');
+      } else {
+        if (badgeEl) {
+          badgeEl.textContent = 'Guest / Unsigned';
+          badgeEl.className = 'px-2.5 py-1 rounded bg-surface-soft text-muted border border-hairline text-xs font-mono font-medium';
+        }
+        infoEl.innerHTML = `Using local desktop sync. Sign in to link transcripts across mobile and secondary machines.`;
+        signinLink?.classList.remove('hidden');
+        signoutBtn?.classList.add('hidden');
+      }
+    } catch (_) {
+      infoEl.textContent = 'Cloud connection idle or unconfigured.';
+    }
+  }
+
+  document.getElementById('signout-btn')?.addEventListener('click', async () => {
+    await supabase.auth.signOut();
+    window.location.reload();
+  });
+
+  document.getElementById('clear-cache-btn')?.addEventListener('click', async () => {
+    if (confirm('Clear local browser cache (IndexedDB)? This will not delete records on your desktop or in Supabase.')) {
+      const db = await getDB();
+      await db.clear('transcriptions');
+      await db.clear('notes');
+      alert('Local browser cache cleared.');
+      window.location.reload();
+    }
+  });
+
+  checkSession();
+</script>

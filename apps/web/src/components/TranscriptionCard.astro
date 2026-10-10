@@ -1,0 +1,20 @@
+---
+export interface Props {
+  id: string;
+  text: string;
+  language?: string;
+  createdAt: string;
+  syncStatus?: 'synced' | 'pending';
+}
+const { id, text, language = 'auto', createdAt, syncStatus = 'synced' } = Astro.props;
+---
+<div class="border border-slate-800 bg-slate-800/40 hover:border-slate-700 rounded-xl p-4 transition" data-id={id}>
+  <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+    <span>{new Date(createdAt).toLocaleString()}</span>
+    <div class="flex items-center gap-2">
+      <span class="px-2 py-0.5 rounded-full bg-slate-700/60 font-mono text-[10px] uppercase">{language}</span>
+      <span class={`w-2 h-2 rounded-full ${syncStatus === 'synced' ? 'bg-emerald-400' : 'bg-amber-400'}`} title={syncStatus}></span>
+    </div>
+  </div>
+  <p class="text-slate-200 text-sm leading-relaxed whitespace-pre-wrap">{text}</p>
+</div>

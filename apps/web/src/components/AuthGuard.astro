@@ -1,0 +1,22 @@
+---
+---
+<div id="auth-guard" class="hidden">
+  <slot />
+</div>
+
+<script>
+  import { supabase } from '../lib/supabase';
+
+  async function checkAuth() {
+    const { data: { session } } = await supabase.auth.getSession();
+    const guard = document.getElementById('auth-guard');
+    if (!session) {
+      // Optional auto-redirect or allow guest view
+      if (guard) guard.classList.remove('hidden');
+    } else {
+      if (guard) guard.classList.remove('hidden');
+    }
+  }
+
+  checkAuth();
+</script>

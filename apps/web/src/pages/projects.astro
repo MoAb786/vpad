@@ -1,0 +1,97 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Projects" activeNav="projects">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 border-b-2 border-hairline-soft pb-6">
+    <div>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded bg-signature-lilac text-ink text-xs font-mono font-bold uppercase tracking-wider mb-2 border border-ink shadow-editorial-pop-sm">
+        Workspaces
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">Workspaces & Projects</h1>
+      <p class="text-body text-base mt-1.5 font-normal">Organize your dictations, research, and notes into focused workspaces</p>
+    </div>
+    <button
+      id="new-project-btn"
+      class="px-5 py-2.5 bg-signature-coral hover:bg-signature-coral-dark text-white font-bold text-xs uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm transition flex items-center gap-2"
+    >
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+      </svg>
+      <span>New Project</span>
+    </button>
+  </div>
+
+  <div id="projects-list" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="col-span-full text-center py-16 text-muted text-sm border-2 border-dashed border-ink rounded-2xl bg-canvas-pure">
+      Loading projects…
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { supabase } from '../lib/supabase';
+  const palette = ['bg-signature-cream', 'bg-signature-peach', 'bg-signature-yellow', 'bg-signature-mint', 'bg-signature-lilac'];
+
+  async function loadProjects() {
+    const listEl = document.getElementById('projects-list');
+    if (!listEl) return;
+
+    try {
+      const { data } = await supabase
+        .from('projects')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (data && data.length > 0) {
+        listEl.innerHTML = data.map((p, idx) => {
+          const bg = palette[idx % palette.length];
+          return `
+          <div class="p-6 border-2 border-ink ${bg} rounded-2xl shadow-editorial-pop flex flex-col justify-between group">
+            <div>
+              <div class="w-10 h-10 rounded-xl bg-canvas-pure border-2 border-ink flex items-center justify-center text-sm font-mono font-black text-ink mb-4 shadow-editorial-pop-sm">
+                ${p.name.charAt(0).toUpperCase()}
+              </div>
+              <h3 class="font-display font-black text-ink text-lg tracking-tight">${p.name}</h3>
+              <p class="text-xs text-ink/80 mt-1 font-medium">Created ${new Date(p.created_at).toLocaleDateString()}</p>
+            </div>
+            <div class="mt-6 pt-3 border-t-2 border-ink/15 flex items-center justify-between text-xs text-ink font-bold">
+              <span>Active Workspace</span>
+              <span class="text-ink font-mono text-[10px] bg-canvas-pure px-2 py-0.5 rounded border border-ink">${p.id.slice(0, 8)}</span>
+            </div>
+          </div>
+        `;
+        }).join('');
+      } else {
+        listEl.innerHTML = `
+          <div class="col-span-full text-center py-16 text-muted text-sm border-2 border-dashed border-ink rounded-2xl bg-canvas-pure p-8">
+            <p class="font-bold text-ink text-base">No projects created yet.</p>
+            <p class="text-xs text-muted mt-1.5 font-medium">Click "New Project" to organize your dictations by topic or client.</p>
+          </div>
+        `;
+      }
+    } catch (_) {
+      listEl.innerHTML = `
+        <div class="col-span-full text-center py-16 text-muted text-sm border border-dashed border-hairline rounded-xl bg-canvas-pure p-8">
+          <p class="font-medium text-ink">Connect Supabase to create and view projects.</p>
+        </div>
+      `;
+    }
+  }
+
+  document.getElementById('new-project-btn')?.addEventListener('click', async () => {
+    const name = prompt('Project / Workspace name:');
+    if (!name || !name.trim()) return;
+
+    try {
+      await supabase.from('projects').insert({
+        id: crypto.randomUUID(),
+        name: name.trim(),
+      });
+      loadProjects();
+    } catch (err) {
+      alert('Could not save project. Check your cloud connection and permissions.');
+    }
+  });
+
+  loadProjects();
+</script>

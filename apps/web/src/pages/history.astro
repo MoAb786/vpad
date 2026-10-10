@@ -1,0 +1,220 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Transcription History" activeNav="history">
+  <div class="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b-2 border-hairline-soft pb-6">
+    <div>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded bg-signature-peach text-ink text-xs font-mono font-bold uppercase tracking-wider mb-2 border border-ink shadow-editorial-pop-sm">
+        Archive & Sync
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">Transcription Archive</h1>
+      <p class="text-body text-base mt-1.5 font-normal">Search, copy, and manage every audio dictation from local SQLite and cloud Supabase</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <button
+        id="clear-all-btn"
+        class="hidden px-4 py-2 text-xs font-bold text-white bg-signature-coral hover:bg-signature-coral-dark border-2 border-ink rounded-xl transition shadow-editorial-pop-sm uppercase tracking-wider"
+      >
+        Clear Entire Archive
+      </button>
+    </div>
+  </div>
+
+  <!-- Search & Filter Controls -->
+  <div class="mb-8 flex flex-col sm:flex-row gap-3">
+    <div class="relative flex-1">
+      <svg class="w-5 h-5 text-ink absolute left-4 top-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+      </svg>
+      <input
+        id="search-input"
+        type="text"
+        placeholder="Search keywords across your voice dictations…"
+        class="w-full bg-canvas-pure border-2 border-ink rounded-xl pl-12 pr-4 py-3 text-sm text-ink placeholder:text-muted/70 focus:outline-none focus:bg-signature-cream/40 shadow-editorial-pop-sm transition font-bold"
+      />
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="stats-counter" class="text-xs font-mono font-bold text-ink px-4 py-3 bg-signature-yellow border-2 border-ink rounded-xl shadow-editorial-pop-sm">0 dictations</span>
+    </div>
+  </div>
+
+  <!-- History Items List -->
+  <div id="history-list" class="space-y-4">
+    <div class="text-center py-16 text-muted text-sm border-2 border-dashed border-ink rounded-2xl bg-canvas-pure">
+      Loading transcriptions…
+    </div>
+  </div>
+</Base>
+
+<script>
+  import { supabase } from '../lib/supabase';
+  import {
+    getCachedTranscriptions,
+    cacheTranscriptions,
+    deleteCachedTranscription,
+    clearCachedTranscriptions,
+    type CachedTranscription,
+  } from '../lib/idb';
+
+  let allTranscriptions: CachedTranscription[] = [];
+
+  async function loadHistory() {
+    const listEl = document.getElementById('history-list');
+    const counterEl = document.getElementById('stats-counter');
+    if (!listEl) return;
+
+    try {
+      const { data } = await supabase
+        .from('transcriptions')
+        .select('id,text,language,created_at')
+        .order('created_at', { ascending: false })
+        .limit(200);
+
+      if (data && data.length > 0) {
+        await cacheTranscriptions(data.map(item => ({ ...item, sync_status: 'synced' })));
+      }
+    } catch (_) {}
+
+    allTranscriptions = await getCachedTranscriptions(200);
+    if (counterEl) counterEl.textContent = `${allTranscriptions.length} dictation${allTranscriptions.length === 1 ? '' : 's'}`;
+    renderList(allTranscriptions);
+  }
+
+  function renderList(items: CachedTranscription[]) {
+    const listEl = document.getElementById('history-list');
+    const clearBtn = document.getElementById('clear-all-btn');
+    if (!listEl) return;
+
+    if (items.length > 0 && clearBtn) {
+      clearBtn.classList.remove('hidden');
+    } else if (clearBtn) {
+      clearBtn.classList.add('hidden');
+    }
+
+    if (!items || items.length === 0) {
+      listEl.innerHTML = `
+        <div class="text-center py-16 text-muted text-sm border-2 border-dashed border-ink rounded-2xl bg-canvas-pure p-8">
+          <p class="font-bold text-ink text-base">No matching dictations found.</p>
+          <p class="text-xs text-muted mt-1.5 font-medium">Press <kbd class="px-2 py-0.5 bg-signature-yellow border border-ink font-mono font-bold rounded text-ink">Ctrl + Space</kbd> anywhere on your desktop to record.</p>
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = items.map(item => `
+      <div id="card-${item.id}" class="border-2 border-ink bg-canvas-pure hover:bg-signature-cream/20 rounded-2xl p-6 transition shadow-editorial-pop group">
+        <div class="flex items-center justify-between text-xs text-muted mb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-ink animate-pulse"></span>
+            <span class="font-mono font-bold text-ink">${new Date(item.created_at).toLocaleString()}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-signature-mint border border-ink font-mono text-[10px] uppercase font-bold text-ink shadow-editorial-pop-sm">${item.language || 'en'}</span>
+            <button
+              data-copy-text="${encodeURIComponent(item.text)}"
+              title="Copy text"
+              class="copy-btn text-ink hover:bg-signature-cream p-1.5 rounded-lg border border-ink bg-canvas-pure transition shadow-editorial-pop-sm"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+              </svg>
+            </button>
+            <button
+              data-delete-id="${item.id}"
+              title="Delete transcript"
+              class="delete-btn text-white bg-signature-coral hover:bg-signature-coral-dark p-1.5 rounded-lg border border-ink transition shadow-editorial-pop-sm"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <p class="text-ink text-base font-medium leading-relaxed whitespace-pre-wrap">${item.text}</p>
+      </div>
+    `).join('');
+
+    // Attach click listeners to copy
+    listEl.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const text = decodeURIComponent((e.currentTarget as HTMLElement).getAttribute('data-copy-text') || '');
+        navigator.clipboard.writeText(text);
+        const originalHtml = (e.currentTarget as HTMLElement).innerHTML;
+        (e.currentTarget as HTMLElement).innerHTML = '<span class="text-[10px] text-emerald-600 font-bold">✓</span>';
+        setTimeout(() => {
+          (e.currentTarget as HTMLElement).innerHTML = originalHtml;
+        }, 1200);
+      });
+    });
+
+    // Attach click listeners to delete buttons
+    listEl.querySelectorAll('.delete-btn').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        const id = (e.currentTarget as HTMLElement).getAttribute('data-delete-id');
+        if (!id) return;
+        if (!confirm('Are you sure you want to delete this transcription?')) return;
+        await deleteItem(id);
+      });
+    });
+  }
+
+  async function deleteItem(id: string) {
+    try {
+      await supabase.from('transcriptions').delete().eq('id', id);
+    } catch (_) {}
+    await deleteCachedTranscription(id);
+    allTranscriptions = allTranscriptions.filter(t => t.id !== id);
+    const counterEl = document.getElementById('stats-counter');
+    if (counterEl) counterEl.textContent = `${allTranscriptions.length} dictation${allTranscriptions.length === 1 ? '' : 's'}`;
+    renderList(allTranscriptions);
+  }
+
+  document.getElementById('clear-all-btn')?.addEventListener('click', async () => {
+    if (!confirm('Delete all transcriptions permanently across cloud and local storage?')) return;
+    try {
+      const ids = allTranscriptions.map(t => t.id);
+      if (ids.length > 0) {
+        await supabase.from('transcriptions').delete().in('id', ids);
+      }
+    } catch (_) {}
+    await clearCachedTranscriptions();
+    allTranscriptions = [];
+    const counterEl = document.getElementById('stats-counter');
+    if (counterEl) counterEl.textContent = '0 dictations';
+    renderList(allTranscriptions);
+  });
+
+  document.getElementById('search-input')?.addEventListener('input', (e) => {
+    const q = (e.target as HTMLInputElement).value.toLowerCase();
+    const filtered = allTranscriptions.filter(t => t.text.toLowerCase().includes(q));
+    renderList(filtered);
+  });
+
+  // Realtime Cloud changes
+  supabase
+    .channel('realtime:history-feed')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'transcriptions' },
+      async (payload) => {
+        if (payload.eventType === 'INSERT') {
+          const newItem = { ...payload.new, sync_status: 'synced' } as CachedTranscription;
+          if (!allTranscriptions.some(t => t.id === newItem.id)) {
+            allTranscriptions.unshift(newItem);
+            await cacheTranscriptions([newItem]);
+            renderList(allTranscriptions);
+          }
+        } else if (payload.eventType === 'DELETE') {
+          const deletedId = (payload.old as any)?.id;
+          if (deletedId) {
+            allTranscriptions = allTranscriptions.filter(t => t.id !== deletedId);
+            await deleteCachedTranscription(deletedId);
+            renderList(allTranscriptions);
+          }
+        }
+      }
+    )
+    .subscribe();
+
+  loadHistory();
+</script>
