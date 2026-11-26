@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vpad-shell-v2';
+const CACHE_NAME = 'vpad-shell-v3';
 
 const SHELL_URLS = [
   '/',
@@ -11,7 +11,7 @@ const SHELL_URLS = [
 ];
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting(); // Immediately activate new service worker
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS).catch(() => {}))
   );
@@ -21,29 +21,23 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim()) // Claim clients immediately so updates show on next refresh
+    ).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Only handle GET requests
   if (event.request.method !== 'GET') {
     return;
   }
 
-  // API calls: NetworkFirst with cache fallback
-  if (url.hostname.includes('supabase.co')) {
-    event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
-    );
+  // Never cache Worker KV API calls in the Service Worker; IndexedDB handles offline state.
+  if (url.pathname.startsWith('/api/')) {
     return;
   }
 
-  // NetworkFirst for all pages & assets:
-  // ALWAYS fetch fresh from server when online so normal refresh shows latest UI.
-  // Fall back to cache ONLY when offline / disconnected.
+  // NetworkFirst for pages & static assets
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
