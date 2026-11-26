@@ -57,12 +57,13 @@ StartupNotify=false
 X-GNOME-Autostart-enabled=true
 EOF
 
-cp "$APPS_DIR/vpad.desktop" "$AUTOSTART_DIR/vpad.desktop"
-chmod +x "$APPS_DIR/vpad.desktop" "$AUTOSTART_DIR/vpad.desktop"
+# Remove legacy XDG autostart duplicate if present (systemd manages background startup)
+rm -f "$AUTOSTART_DIR/vpad.desktop"
 
-# 5. Reload and enable systemd user service
+# 5. Reload, enable, and restart systemd user service
 systemctl --user daemon-reload
-systemctl --user enable --now vpad.service
+systemctl --user enable vpad.service
+systemctl --user restart vpad.service
 
 echo "✅ Vpad installed and started successfully!"
 echo "✨ Status: Running in the background."

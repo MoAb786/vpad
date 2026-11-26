@@ -8,11 +8,13 @@ Architecture:
 """
 from __future__ import annotations
 
+import fcntl
 import queue
 import signal
 import sys
 import threading
 import time
+from pathlib import Path
 
 from apps.desktop.config import config
 from apps.desktop.context import AppContext, get_active_context
@@ -226,11 +228,36 @@ class Agent:
         print("👋 Goodbye.", flush=True)
 
 
+def _acquire_single_instance_lock():
+    """Prevent multiple Vpad desktop agents from running simultaneously."""
+    lock_path = config.db_path.parent / "vpad.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fp = open(lock_path, "w")
+    try:
+        fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        fp.close()
+        return None
+    fp.write(str(os.getpid()) if "os" in globals() else "")
+    fp.flush()
+    return fp
+
+
 def main() -> None:
+    lock_fp = _acquire_single_instance_lock()
+    if lock_fp is None:
+        print(
+            "⚠️  Another Vpad desktop agent is already running. Exiting duplicate instance.",
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(0)
+
     agent = Agent()
 
     def _sigterm(_signum, _frame):
         agent.stop()
+        lock_fp.close()
         sys.exit(0)
 
     signal.signal(signal.SIGTERM, _sigterm)
@@ -243,6 +270,7 @@ def main() -> None:
         pass
     finally:
         agent.stop()
+        lock_fp.close()
 
 
 if __name__ == "__main__":
