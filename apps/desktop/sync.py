@@ -119,7 +119,11 @@ class SyncWorker(threading.Thread):
         ]
 
         url = f"{config.cloud_url}/api/sync"
-        headers = {"Content-Type": "application/json"}
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": "VpadDesktop/1.0",
+            "Accept": "application/json",
+        }
         if config.sync_token:
             headers["X-Vpad-Token"] = config.sync_token
 
