@@ -1,10 +1,18 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vpad",
+  "main": "src/worker.ts",
   "compatibility_date": "2024-11-01",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "single-page-application"
-  }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "VPAD_KV",
+      "id": "00f111af8ad642e699812eaf00cdaa62"
+    }
+  ]
 }

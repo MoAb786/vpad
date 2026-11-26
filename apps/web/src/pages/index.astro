@@ -221,14 +221,13 @@ import SyncStatus from '../components/SyncStatus.astro';
 </Base>
 
 <script>
-  import { supabase } from '../lib/supabase';
+  import { getCachedTranscriptions, type CachedTranscription } from '../lib/idb';
   import {
-    getCachedTranscriptions,
-    cacheTranscriptions,
-    deleteCachedTranscription,
-    cacheNote,
-    type CachedTranscription,
-  } from '../lib/idb';
+    syncWithCloud,
+    saveNoteLocalFirst,
+    deleteTranscriptionLocalFirst,
+    escapeHtml,
+  } from '../lib/cloud';
 
   let localCache: CachedTranscription[] = [];
   let confirmCallback: (() => Promise<void>) | null = null;
@@ -259,46 +258,32 @@ import SyncStatus from '../components/SyncStatus.astro';
     }
   });
 
-  async function loadRecent() {
+  function renderRecent(items: CachedTranscription[]) {
     const listEl = document.getElementById('transcription-list');
     const countEl = document.getElementById('transcript-count');
     if (!listEl) return;
 
-    // Fetch from Supabase
-    try {
-      const { data } = await supabase
-        .from('transcriptions')
-        .select('id,text,language,created_at')
-        .order('created_at', { ascending: false })
-        .limit(15);
+    if (countEl) countEl.textContent = `${items.length}`;
 
-      if (data && data.length > 0) {
-        await cacheTranscriptions(data.map(item => ({ ...item, sync_status: 'synced' })));
-      }
-    } catch (_) {}
-
-    localCache = await getCachedTranscriptions(15);
-    if (countEl) countEl.textContent = `${localCache.length}`;
-
-    if (!localCache || localCache.length === 0) {
+    if (!items || items.length === 0) {
       listEl.innerHTML = `
-        <div class="text-center py-12 text-muted text-sm border border-dashed border-hairline rounded-xl bg-canvas-pure p-8">
-          <p class="font-medium text-ink">No voice dictations recorded yet.</p>
-          <p class="text-xs text-muted mt-1">Focus any text field on your desktop and press <kbd class="px-1.5 py-0.5 bg-surface-soft border border-hairline font-mono font-bold rounded text-ink">Ctrl + Space</kbd> to begin.</p>
+        <div class="text-center py-12 text-muted text-sm border-2 border-dashed border-ink rounded-2xl bg-canvas-pure p-8">
+          <p class="font-bold text-ink">No voice dictations recorded yet.</p>
+          <p class="text-xs text-muted mt-1">Focus any text field on your desktop and press <kbd class="px-1.5 py-0.5 bg-surface-soft border border-ink font-mono font-bold rounded text-ink">Ctrl + Space</kbd> to begin.</p>
         </div>
       `;
       return;
     }
 
-    listEl.innerHTML = localCache.map(item => `
-      <div id="card-${item.id}" class="border-2 border-ink bg-canvas-pure hover:bg-surface-soft/40 rounded-2xl p-6 transition shadow-editorial-pop group">
+    listEl.innerHTML = items.map((item) => `
+      <div id="card-${escapeHtml(item.id)}" class="border-2 border-ink bg-canvas-pure hover:bg-surface-soft/40 rounded-2xl p-6 transition shadow-editorial-pop group">
         <div class="flex items-center justify-between text-xs text-muted mb-3">
           <div class="flex items-center gap-2.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-ink animate-pulse"></span>
+            <span class="w-2.5 h-2.5 rounded-full ${item.sync_status === 'synced' ? 'bg-emerald-500' : 'bg-amber-400'} border border-ink"></span>
             <span class="font-mono font-bold text-ink">${new Date(item.created_at).toLocaleString()}</span>
           </div>
           <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-signature-yellow border border-ink font-mono text-[10px] uppercase font-bold text-ink shadow-editorial-pop-sm">${item.language || 'en'}</span>
+            <span class="px-2 py-0.5 rounded bg-signature-yellow border border-ink font-mono text-[10px] uppercase font-bold text-ink shadow-editorial-pop-sm">${escapeHtml(item.language || 'en')}</span>
             <button
               data-copy-text="${encodeURIComponent(item.text)}"
               title="Copy to clipboard"
@@ -309,7 +294,7 @@ import SyncStatus from '../components/SyncStatus.astro';
               </svg>
             </button>
             <button
-              data-delete-id="${item.id}"
+              data-delete-id="${escapeHtml(item.id)}"
               title="Delete transcript"
               class="recent-delete-btn text-white bg-signature-coral hover:bg-signature-coral-dark p-1.5 rounded-lg border border-ink transition shadow-editorial-pop-sm"
             >
@@ -319,12 +304,11 @@ import SyncStatus from '../components/SyncStatus.astro';
             </button>
           </div>
         </div>
-        <p class="text-ink text-base font-medium leading-relaxed whitespace-pre-wrap">${item.text}</p>
+        <p class="text-ink text-base font-medium leading-relaxed whitespace-pre-wrap">${escapeHtml(item.text)}</p>
       </div>
     `).join('');
 
-    // Attach listeners
-    listEl.querySelectorAll('.copy-btn').forEach(btn => {
+    listEl.querySelectorAll('.copy-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const text = decodeURIComponent((e.currentTarget as HTMLElement).getAttribute('data-copy-text') || '');
         navigator.clipboard.writeText(text);
@@ -336,20 +320,34 @@ import SyncStatus from '../components/SyncStatus.astro';
       });
     });
 
-    listEl.querySelectorAll('.recent-delete-btn').forEach(btn => {
-      btn.addEventListener('click', async (e) => {
+    listEl.querySelectorAll('.recent-delete-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
         const id = (e.currentTarget as HTMLElement).getAttribute('data-delete-id');
         if (!id) return;
         openConfirm('Delete this transcription?', 'This action will delete the transcription from your recent dictations.', async () => {
-          try {
-            await supabase.from('transcriptions').delete().eq('id', id);
-          } catch (_) {}
-          await deleteCachedTranscription(id);
-          localCache = localCache.filter(t => t.id !== id);
-          loadRecent();
+          await deleteTranscriptionLocalFirst(id);
+          localCache = localCache.filter((t) => t.id !== id);
+          renderRecent(localCache);
         });
       });
     });
+  }
+
+  async function loadRecent() {
+    // 1. Render immediately from local IndexedDB (never block on network)
+    try {
+      localCache = await getCachedTranscriptions(15);
+    } catch {
+      localCache = [];
+    }
+    renderRecent(localCache);
+
+    // 2. Background sync with Cloudflare KV
+    const synced = await syncWithCloud();
+    if (synced) {
+      localCache = await getCachedTranscriptions(15);
+      renderRecent(localCache);
+    }
   }
 
   // Notepad handlers
@@ -374,33 +372,17 @@ import SyncStatus from '../components/SyncStatus.astro';
   document.getElementById('notepad-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const titleInput = document.getElementById('notepad-title') as HTMLInputElement;
-    const saveBtn = document.querySelector('#notepad-form button[type="submit"]') as HTMLElement;
+    const saveBtn = document.querySelector('#notepad-form button[type="submit"]') as HTMLButtonElement | null;
     const title = titleInput.value.trim();
     const body = bodyInput.value.trim();
     if (!title && !body) return;
 
-    const { data: { session } } = await supabase.auth.getSession();
-    const currentUserId = session?.user?.id || null;
-
-    const newNote = {
+    await saveNoteLocalFirst({
       id: crypto.randomUUID(),
-      user_id: currentUserId,
       title: title || 'Quick Note',
       body,
       updated_at: new Date().toISOString(),
-      sync_status: 'synced' as const,
-    };
-
-    await cacheNote(newNote);
-    try {
-      await supabase.from('notes').upsert({
-        id: newNote.id,
-        user_id: currentUserId,
-        title: newNote.title,
-        body: newNote.body,
-        updated_at: newNote.updated_at,
-      });
-    } catch (_) {}
+    });
 
     titleInput.value = '';
     bodyInput.value = '';
@@ -410,21 +392,9 @@ import SyncStatus from '../components/SyncStatus.astro';
       saveBtn.textContent = '✓ Note Saved!';
       setTimeout(() => {
         saveBtn.textContent = orig;
-      }, 1500);
+      }, 1600);
     }
   });
-
-  // Supabase Realtime Subscription for live instant updates
-  supabase
-    .channel('realtime:dashboard-feed')
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'transcriptions' },
-      () => {
-        loadRecent();
-      }
-    )
-    .subscribe();
 
   loadRecent();
 </script>

@@ -8,7 +8,7 @@ import Base from '../layouts/Base.astro';
         Archive & Sync
       </div>
       <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">Transcription Archive</h1>
-      <p class="text-body text-base mt-1.5 font-normal">Search, copy, and manage every audio dictation from local SQLite and cloud Supabase</p>
+      <p class="text-body text-base mt-1.5 font-normal">Search, copy, and manage every audio dictation from local IndexedDB and Cloudflare KV</p>
     </div>
     <div class="flex items-center gap-3">
       <button
@@ -69,22 +69,22 @@ import Base from '../layouts/Base.astro';
 </Base>
 
 <script>
-  import { supabase } from '../lib/supabase';
   import {
     getCachedTranscriptions,
-    cacheTranscriptions,
-    deleteCachedTranscription,
-    clearCachedTranscriptions,
+    getCachedProjects,
     type CachedTranscription,
+    type CachedProject,
   } from '../lib/idb';
-
-  interface Project {
-    id: string;
-    name: string;
-  }
+  import {
+    syncWithCloud,
+    assignTranscriptionProjectLocalFirst,
+    deleteTranscriptionLocalFirst,
+    clearAllTranscriptionsLocalFirst,
+    escapeHtml,
+  } from '../lib/cloud';
 
   let allTranscriptions: CachedTranscription[] = [];
-  let allProjects: Project[] = [];
+  let allProjects: CachedProject[] = [];
   let selectedFilterProject = '';
   let confirmCallback: (() => Promise<void>) | null = null;
 
@@ -114,19 +114,14 @@ import Base from '../layouts/Base.astro';
     }
   });
 
-  async function loadProjects() {
-    try {
-      const { data } = await supabase.from('projects').select('id, name').order('name');
-      if (data) {
-        allProjects = data;
-        const filterSelect = document.getElementById('history-project-filter') as HTMLSelectElement;
-        if (filterSelect) {
-          filterSelect.innerHTML = '<option value="">All Workspaces</option>' +
-            allProjects.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
-          filterSelect.value = selectedFilterProject;
-        }
-      }
-    } catch (_) {}
+  function renderProjectFilter() {
+    const filterSelect = document.getElementById('history-project-filter') as HTMLSelectElement | null;
+    if (!filterSelect) return;
+    const sorted = [...allProjects].sort((a, b) => a.name.localeCompare(b.name));
+    filterSelect.innerHTML =
+      '<option value="">All Workspaces</option>' +
+      sorted.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
+    filterSelect.value = selectedFilterProject;
   }
 
   document.getElementById('history-project-filter')?.addEventListener('change', (e) => {
@@ -135,25 +130,27 @@ import Base from '../layouts/Base.astro';
   });
 
   async function loadHistory() {
-    await loadProjects();
-    const listEl = document.getElementById('history-list');
-    const counterEl = document.getElementById('stats-counter');
-    if (!listEl) return;
-
     try {
-      const { data } = await supabase
-        .from('transcriptions')
-        .select('id,text,language,project_id,created_at')
-        .order('created_at', { ascending: false })
-        .limit(200);
-
-      if (data && data.length > 0) {
-        await cacheTranscriptions(data.map(item => ({ ...item, sync_status: 'synced' })));
-      }
-    } catch (_) {}
-
-    allTranscriptions = await getCachedTranscriptions(200);
+      [allProjects, allTranscriptions] = await Promise.all([
+        getCachedProjects(),
+        getCachedTranscriptions(200),
+      ]);
+    } catch {
+      allProjects = [];
+      allTranscriptions = [];
+    }
+    renderProjectFilter();
     applyFilters();
+
+    const synced = await syncWithCloud();
+    if (synced) {
+      [allProjects, allTranscriptions] = await Promise.all([
+        getCachedProjects(),
+        getCachedTranscriptions(200),
+      ]);
+      renderProjectFilter();
+      applyFilters();
+    }
   }
 
   function applyFilters() {
@@ -162,10 +159,10 @@ import Base from '../layouts/Base.astro';
 
     let items = allTranscriptions;
     if (selectedFilterProject) {
-      items = items.filter(t => t.project_id === selectedFilterProject);
+      items = items.filter((t) => t.project_id === selectedFilterProject);
     }
     if (q) {
-      items = items.filter(t => t.text.toLowerCase().includes(q));
+      items = items.filter((t) => t.text.toLowerCase().includes(q));
     }
 
     const counterEl = document.getElementById('stats-counter');
@@ -196,28 +193,28 @@ import Base from '../layouts/Base.astro';
       return;
     }
 
-    listEl.innerHTML = items.map(item => {
-      const projectOptions = allProjects.map(p => 
-        `<option value="${p.id}" ${item.project_id === p.id ? 'selected' : ''}>${p.name}</option>`
+    listEl.innerHTML = items.map((item) => {
+      const projectOptions = allProjects.map((p) =>
+        `<option value="${escapeHtml(p.id)}" ${item.project_id === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`
       ).join('');
 
       return `
-      <div id="card-${item.id}" class="border-2 border-ink bg-canvas-pure hover:bg-signature-cream/20 rounded-2xl p-6 transition shadow-editorial-pop group">
+      <div id="card-${escapeHtml(item.id)}" class="border-2 border-ink bg-canvas-pure hover:bg-signature-cream/20 rounded-2xl p-6 transition shadow-editorial-pop group">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-muted mb-3 gap-2">
           <div class="flex items-center gap-2.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-ink animate-pulse"></span>
+            <span class="w-2.5 h-2.5 rounded-full ${item.sync_status === 'synced' ? 'bg-emerald-500' : 'bg-amber-400'} border border-ink"></span>
             <span class="font-mono font-bold text-ink">${new Date(item.created_at).toLocaleString()}</span>
           </div>
           <div class="flex items-center gap-2">
             <select
-              data-assign-project="${item.id}"
+              data-assign-project="${escapeHtml(item.id)}"
               class="assign-project-select bg-canvas-pure border border-ink rounded-lg px-2 py-1 font-mono text-[11px] font-bold text-ink focus:outline-none"
               title="Organize into Workspace"
             >
               <option value="">📁 No Workspace</option>
               ${projectOptions}
             </select>
-            <span class="px-2 py-0.5 rounded bg-signature-mint border border-ink font-mono text-[10px] uppercase font-bold text-ink shadow-editorial-pop-sm">${item.language || 'en'}</span>
+            <span class="px-2 py-0.5 rounded bg-signature-mint border border-ink font-mono text-[10px] uppercase font-bold text-ink shadow-editorial-pop-sm">${escapeHtml(item.language || 'en')}</span>
             <button
               data-copy-text="${encodeURIComponent(item.text)}"
               title="Copy text"
@@ -228,7 +225,7 @@ import Base from '../layouts/Base.astro';
               </svg>
             </button>
             <button
-              data-delete-id="${item.id}"
+              data-delete-id="${escapeHtml(item.id)}"
               title="Delete transcript"
               class="delete-btn text-white bg-signature-coral hover:bg-signature-coral-dark p-1.5 rounded-lg border border-ink transition shadow-editorial-pop-sm"
             >
@@ -238,13 +235,12 @@ import Base from '../layouts/Base.astro';
             </button>
           </div>
         </div>
-        <p class="text-ink text-base font-medium leading-relaxed whitespace-pre-wrap">${item.text}</p>
+        <p class="text-ink text-base font-medium leading-relaxed whitespace-pre-wrap">${escapeHtml(item.text)}</p>
       </div>
     `;
     }).join('');
 
-    // Attach click listeners to copy
-    listEl.querySelectorAll('.copy-btn').forEach(btn => {
+    listEl.querySelectorAll('.copy-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const text = decodeURIComponent((e.currentTarget as HTMLElement).getAttribute('data-copy-text') || '');
         navigator.clipboard.writeText(text);
@@ -256,59 +252,38 @@ import Base from '../layouts/Base.astro';
       });
     });
 
-    // Attach project assignment listeners
-    listEl.querySelectorAll('.assign-project-select').forEach(select => {
+    listEl.querySelectorAll('.assign-project-select').forEach((select) => {
       select.addEventListener('change', async (e) => {
         const sel = e.target as HTMLSelectElement;
         const transcriptId = sel.getAttribute('data-assign-project');
         const projId = sel.value || null;
         if (!transcriptId) return;
 
-        try {
-          await supabase.from('transcriptions').update({ project_id: projId }).eq('id', transcriptId);
-        } catch (_) {}
-
-        const item = allTranscriptions.find(t => t.id === transcriptId);
-        if (item) {
-          item.project_id = projId || undefined;
-          await cacheTranscriptions([item]);
-        }
+        await assignTranscriptionProjectLocalFirst(transcriptId, projId);
+        const item = allTranscriptions.find((t) => t.id === transcriptId);
+        if (item) item.project_id = projId;
         if (selectedFilterProject && selectedFilterProject !== projId) {
           applyFilters();
         }
       });
     });
 
-    // Attach click listeners to delete buttons
-    listEl.querySelectorAll('.delete-btn').forEach(btn => {
-      btn.addEventListener('click', async (e) => {
+    listEl.querySelectorAll('.delete-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
         const id = (e.currentTarget as HTMLElement).getAttribute('data-delete-id');
         if (!id) return;
         openConfirm('Delete this transcription?', 'This action will delete the transcription from your archive and cloud storage.', async () => {
-          await deleteItem(id);
+          await deleteTranscriptionLocalFirst(id);
+          allTranscriptions = allTranscriptions.filter((t) => t.id !== id);
+          applyFilters();
         });
       });
     });
   }
 
-  async function deleteItem(id: string) {
-    try {
-      await supabase.from('transcriptions').delete().eq('id', id);
-    } catch (_) {}
-    await deleteCachedTranscription(id);
-    allTranscriptions = allTranscriptions.filter(t => t.id !== id);
-    applyFilters();
-  }
-
-  document.getElementById('clear-all-btn')?.addEventListener('click', async () => {
-    openConfirm('Clear entire archive?', 'This will permanently remove all transcriptions across local storage and cloud database.', async () => {
-      try {
-        const ids = allTranscriptions.map(t => t.id);
-        if (ids.length > 0) {
-          await supabase.from('transcriptions').delete().in('id', ids);
-        }
-      } catch (_) {}
-      await clearCachedTranscriptions();
+  document.getElementById('clear-all-btn')?.addEventListener('click', () => {
+    openConfirm('Clear entire archive?', 'This will permanently remove all transcriptions across local storage and cloud KV.', async () => {
+      await clearAllTranscriptionsLocalFirst();
       allTranscriptions = [];
       applyFilters();
     });
@@ -317,32 +292,6 @@ import Base from '../layouts/Base.astro';
   document.getElementById('search-input')?.addEventListener('input', () => {
     applyFilters();
   });
-
-  // Realtime Cloud changes
-  supabase
-    .channel('realtime:history-feed')
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'transcriptions' },
-      async (payload) => {
-        if (payload.eventType === 'INSERT') {
-          const newItem = { ...payload.new, sync_status: 'synced' } as CachedTranscription;
-          if (!allTranscriptions.some(t => t.id === newItem.id)) {
-            allTranscriptions.unshift(newItem);
-            await cacheTranscriptions([newItem]);
-            renderList(allTranscriptions);
-          }
-        } else if (payload.eventType === 'DELETE') {
-          const deletedId = (payload.old as any)?.id;
-          if (deletedId) {
-            allTranscriptions = allTranscriptions.filter(t => t.id !== deletedId);
-            await deleteCachedTranscription(deletedId);
-            renderList(allTranscriptions);
-          }
-        }
-      }
-    )
-    .subscribe();
 
   loadHistory();
 </script>

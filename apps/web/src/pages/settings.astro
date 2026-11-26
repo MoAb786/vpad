@@ -8,37 +8,37 @@ import Base from '../layouts/Base.astro';
         Preferences
       </div>
       <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">System Settings</h1>
-      <p class="text-body text-base mt-1.5 font-normal">Manage your cloud account, desktop agent configuration, and local cache</p>
+      <p class="text-body text-base mt-1.5 font-normal">Manage your Cloudflare KV sync key, desktop agent configuration, and local cache</p>
     </div>
 
     <div class="space-y-6">
-      <!-- Account & Auth -->
+      <!-- Cloudflare KV Sync Key -->
       <div class="p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop">
-        <div class="flex items-start justify-between">
+        <div class="flex items-start justify-between gap-3">
           <div>
-            <h2 class="text-lg font-display font-black text-ink">Cloud Identity & Session</h2>
-            <p class="text-xs text-muted mt-0.5 font-medium">Your signed-in Supabase session for multi-device sync</p>
+            <h2 class="text-lg font-display font-black text-ink">Cloudflare KV Sync Key</h2>
+            <p class="text-xs text-muted mt-0.5 font-medium">Zero-pause 1 GB edge KV store replacing Supabase (never sleeps on inactivity)</p>
           </div>
-          <div id="session-badge" class="px-3 py-1 rounded-lg bg-surface-soft border border-ink text-xs font-mono font-bold text-body">Checking…</div>
+          <div id="session-badge" class="px-3 py-1 rounded-lg bg-surface-soft border border-ink text-xs font-mono font-bold text-body whitespace-nowrap">Checking…</div>
         </div>
 
         <div id="account-info" class="text-sm text-body font-medium mt-4 p-4 bg-signature-cream border-2 border-ink rounded-xl">
-          Verifying session status…
+          Checking Cloudflare KV backend…
         </div>
 
-        <div class="mt-5 flex gap-3">
+        <div class="mt-5 flex flex-wrap gap-3">
           <a
             id="signin-link"
             href="/auth/login"
             class="px-5 py-2.5 bg-signature-coral hover:bg-signature-coral-dark text-white text-xs font-bold uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm inline-block transition"
           >
-            Sign In with Magic Link
+            Configure Sync Key
           </a>
           <button
             id="signout-btn"
             class="hidden px-5 py-2.5 bg-canvas-pure text-signature-coral hover:bg-signature-coral hover:text-white border-2 border-ink text-xs font-bold uppercase tracking-wider rounded-xl shadow-editorial-pop-sm transition"
           >
-            Sign Out
+            Clear Sync Key
           </button>
         </div>
       </div>
@@ -49,27 +49,30 @@ import Base from '../layouts/Base.astro';
         <p class="text-xs text-muted mb-4 font-medium">Settings running on your local machine via environment variables</p>
 
         <dl class="divide-y-2 divide-hairline-soft text-xs">
-          <div class="flex items-center justify-between py-3">
+          <div class="flex items-center justify-between py-3 gap-4">
             <dt class="font-bold text-ink">Global Hotkey Shortcut</dt>
-            <dd class="font-mono font-black bg-signature-yellow border border-ink px-2.5 py-1 rounded text-ink shadow-editorial-pop-sm">Ctrl + Space</dd>
+            <dd class="font-mono font-black bg-signature-yellow border border-ink px-2.5 py-1 rounded text-ink shadow-editorial-pop-sm">Ctrl + Space (Hybrid Tap / Hold)</dd>
           </div>
-          <div class="flex items-center justify-between py-3">
+          <div class="flex items-center justify-between py-3 gap-4">
             <dt class="font-bold text-ink">Speech Recognition Model</dt>
-            <dd class="font-mono font-bold text-ink bg-surface-soft px-2 py-0.5 rounded border border-ink">faster-whisper base.en (CPU int8)</dd>
+            <dd class="font-mono font-bold text-ink bg-surface-soft px-2 py-0.5 rounded border border-ink">faster-whisper base.en (CPU int8) + RMS VAD</dd>
           </div>
-          <div class="flex items-center justify-between py-3">
+          <div class="flex items-center justify-between py-3 gap-4">
+            <dt class="font-bold text-ink">Smart Post-Processing</dt>
+            <dd class="text-ink font-semibold">Filler removal, backtracking, snippets & optional AI rewrite</dd>
+          </div>
+          <div class="flex items-center justify-between py-3 gap-4">
             <dt class="font-bold text-ink">Text Injection Engine</dt>
-            <dd class="text-ink font-semibold">xdotool (X11) / Clipboard fallback</dd>
+            <dd class="text-ink font-semibold">Clipboard paste + restore (X11/Wayland) / xdotool fallback</dd>
           </div>
-          <div class="flex items-center justify-between py-3">
+          <div class="flex items-center justify-between py-3 gap-4">
             <dt class="font-bold text-ink">Local Outbox Database</dt>
             <dd class="font-mono text-ink bg-signature-cream px-2 py-0.5 rounded border border-ink text-[11px]">~/.local/share/vpad/vpad.db</dd>
           </div>
-          <div class="flex items-center justify-between py-3">
-            <dt class="font-bold text-ink">Cloud Realtime Sync</dt>
-            <dd class="font-bold text-emerald-800 bg-emerald-100 border border-ink px-2.5 py-0.5 rounded flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span>Enabled & Active</span>
+          <div class="flex items-center justify-between py-3 gap-4">
+            <dt class="font-bold text-ink">Cloud Sync Backend</dt>
+            <dd id="kv-status-pill" class="font-bold text-ink bg-surface-soft border border-ink px-2.5 py-0.5 rounded flex items-center gap-1.5">
+              <span>Checking…</span>
             </dd>
           </div>
         </dl>
@@ -78,23 +81,22 @@ import Base from '../layouts/Base.astro';
       <!-- Linux Background Daemon & Autostart -->
       <div class="p-6 sm:p-8 border-2 border-ink bg-signature-cream rounded-2xl shadow-editorial-pop">
         <div class="flex items-center justify-between mb-2">
-          <h2 class="text-lg font-display font-black text-ink">Background Daemon & Auto-Start (No Terminal Required)</h2>
+          <h2 class="text-lg font-display font-black text-ink">Background Daemon & Auto-Start</h2>
           <span class="px-2 py-0.5 rounded bg-signature-yellow border border-ink text-[10px] font-mono font-black uppercase text-ink">systemd</span>
         </div>
         <p class="text-xs text-muted mb-4 font-medium leading-relaxed">
-          To run Vpad quietly in the background upon logging in so you never need to launch a terminal:
+          To run Vpad quietly in the background upon logging in:
         </p>
         <div class="bg-canvas-pure border-2 border-ink rounded-xl p-4 font-mono text-xs text-ink space-y-2 overflow-x-auto shadow-editorial-pop-sm">
           <p class="text-muted text-[11px] font-bold"># 1. One-click setup (configures systemd service + autostart):</p>
           <p class="font-bold select-all bg-surface-soft p-2 rounded border border-ink/20">./setup.sh</p>
-          <p class="text-muted text-[11px] font-bold mt-2"># 2. Or launch as desktop app from your application launcher (AppImage / .desktop file)</p>
         </div>
       </div>
 
       <!-- Local Cache -->
       <div class="p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop">
         <h2 class="text-lg font-display font-black text-ink mb-1">Browser Offline Cache (IndexedDB)</h2>
-        <p class="text-xs text-muted mb-4 font-medium">The PWA caches recent notes and dictations locally for offline resilience</p>
+        <p class="text-xs text-muted mb-4 font-medium">The PWA caches recent notes, workspaces, and dictations locally for instant offline access</p>
 
         <div class="flex items-center justify-between pt-2">
           <span class="text-xs text-body font-medium">Clear IndexedDB cache and reload</span>
@@ -109,7 +111,6 @@ import Base from '../layouts/Base.astro';
     </div>
   </div>
 
-  <!-- Custom Confirmation Dialog (Replaces native browser Chrome popup) -->
   <div id="confirm-dialog" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm">
     <div class="bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-7 shadow-editorial-pop max-w-sm w-full">
       <div class="w-10 h-10 rounded-xl bg-signature-yellow text-ink flex items-center justify-center mb-3 border-2 border-ink shadow-editorial-pop-sm">
@@ -118,7 +119,7 @@ import Base from '../layouts/Base.astro';
         </svg>
       </div>
       <h3 class="font-display font-black text-ink text-lg">Clear local cache?</h3>
-      <p class="text-xs text-muted mt-1 leading-relaxed">This will clear IndexedDB data in your browser. This will not delete records on your desktop or in Supabase.</p>
+      <p class="text-xs text-muted mt-1 leading-relaxed">This will clear IndexedDB data in your browser. This will not delete records on your desktop or in Cloudflare KV.</p>
       <div class="mt-6 flex justify-end gap-2.5">
         <button id="confirm-cancel-btn" class="px-4 py-2 bg-canvas-pure hover:bg-surface-soft border-2 border-ink text-xs font-bold text-ink rounded-xl shadow-editorial-pop-sm">Cancel</button>
         <button id="confirm-ok-btn" class="px-5 py-2 bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm">Clear Cache</button>
@@ -128,64 +129,67 @@ import Base from '../layouts/Base.astro';
 </Base>
 
 <script>
-  import { supabase } from '../lib/supabase';
-  import { getDB } from '../lib/idb';
+  import { clearAllCaches } from '../lib/idb';
+  import { checkCloudHealth, getSyncToken, setSyncToken } from '../lib/cloud';
 
-  async function checkSession() {
+  async function checkStatus() {
     const infoEl = document.getElementById('account-info');
     const badgeEl = document.getElementById('session-badge');
-    const signinLink = document.getElementById('signin-link');
     const signoutBtn = document.getElementById('signout-btn');
+    const kvPill = document.getElementById('kv-status-pill');
     if (!infoEl) return;
 
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session && session.user) {
-        if (badgeEl) {
-          badgeEl.textContent = 'Authenticated';
-          badgeEl.className = 'px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-mono font-medium';
-        }
-        infoEl.innerHTML = `Signed in as <strong class="text-ink font-semibold">${session.user.email}</strong>`;
-        signinLink?.classList.add('hidden');
-        signoutBtn?.classList.remove('hidden');
+    const token = getSyncToken();
+    const health = await checkCloudHealth();
+
+    if (kvPill) {
+      if (health.available) {
+        kvPill.className = 'font-bold text-emerald-800 bg-emerald-100 border border-ink px-2.5 py-0.5 rounded flex items-center gap-1.5';
+        kvPill.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Cloudflare KV (1 GB) Active</span>';
       } else {
-        if (badgeEl) {
-          badgeEl.textContent = 'Guest / Unsigned';
-          badgeEl.className = 'px-2.5 py-1 rounded bg-surface-soft text-muted border border-hairline text-xs font-mono font-medium';
-        }
-        infoEl.innerHTML = `Using local desktop sync. Sign in to link transcripts across mobile and secondary machines.`;
-        signinLink?.classList.remove('hidden');
-        signoutBtn?.classList.add('hidden');
+        kvPill.className = 'font-bold text-ink bg-signature-cream border border-ink px-2.5 py-0.5 rounded flex items-center gap-1.5';
+        kvPill.innerHTML = '<span class="w-2 h-2 rounded-full bg-sky-500"></span><span>Local-First (IndexedDB)</span>';
       }
-    } catch (_) {
-      infoEl.textContent = 'Cloud connection idle or unconfigured.';
+    }
+
+    if (token) {
+      if (badgeEl) {
+        badgeEl.textContent = 'Custom KV Key';
+        badgeEl.className = 'px-2.5 py-1 rounded bg-signature-mint text-ink border border-ink text-xs font-mono font-bold whitespace-nowrap';
+      }
+      infoEl.textContent = health.available
+        ? 'Syncing with your private Cloudflare KV namespace via custom Sync Key.'
+        : 'Custom Sync Key saved locally. Deploy with Wrangler KV binding to enable remote edge sync.';
+      signoutBtn?.classList.remove('hidden');
+    } else {
+      if (badgeEl) {
+        badgeEl.textContent = health.available ? 'Default Workspace' : 'Local Mode';
+        badgeEl.className = 'px-2.5 py-1 rounded bg-surface-soft text-ink border border-ink text-xs font-mono font-bold whitespace-nowrap';
+      }
+      infoEl.textContent = health.available
+        ? 'Connected to Cloudflare Workers KV (default workspace). Set a custom Sync Key to isolate your data across devices.'
+        : 'Running in offline-ready local IndexedDB mode. Run `npx wrangler dev` or deploy to Cloudflare Workers to enable 1 GB KV sync.';
+      signoutBtn?.classList.add('hidden');
     }
   }
 
-  document.getElementById('signout-btn')?.addEventListener('click', async () => {
-    await supabase.auth.signOut();
+  document.getElementById('signout-btn')?.addEventListener('click', () => {
+    setSyncToken('');
     window.location.reload();
   });
 
   const confirmModal = document.getElementById('confirm-dialog');
-  const confirmCancel = document.getElementById('confirm-cancel-btn');
-  const confirmOk = document.getElementById('confirm-ok-btn');
-
   document.getElementById('clear-cache-btn')?.addEventListener('click', () => {
     confirmModal?.classList.remove('hidden');
   });
-
-  confirmCancel?.addEventListener('click', () => {
+  document.getElementById('confirm-cancel-btn')?.addEventListener('click', () => {
     confirmModal?.classList.add('hidden');
   });
-
-  confirmOk?.addEventListener('click', async () => {
+  document.getElementById('confirm-ok-btn')?.addEventListener('click', async () => {
     confirmModal?.classList.add('hidden');
-    const db = await getDB();
-    await db.clear('transcriptions');
-    await db.clear('notes');
+    await clearAllCaches();
     window.location.reload();
   });
 
-  checkSession();
+  checkStatus();
 </script>

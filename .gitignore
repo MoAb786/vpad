@@ -41,6 +41,8 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 .astro/
+.wrangler/
+apps/web/.wrangler/
 apps/web/dist/
 dist/
 .output/

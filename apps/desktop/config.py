@@ -1,7 +1,7 @@
 """
 config.py — Load and expose typed configuration from .env / environment variables.
 
-All other modules import Config from here. Never read os.environ directly in other modules.
+All other modules import `config` from here. Never read os.environ directly in other modules.
 """
 from __future__ import annotations
 
@@ -16,43 +16,138 @@ _ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(_ROOT / ".env", override=False)
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        return default
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return float(raw.strip())
+    except ValueError:
+        return default
+
+
+def _env_str(primary: str, fallback: str | None = None, default: str = "") -> str:
+    val = os.getenv(primary)
+    if val is not None and val.strip():
+        return val.strip()
+    if fallback:
+        fb = os.getenv(fallback)
+        if fb is not None and fb.strip():
+            return fb.strip()
+    return default
+
+
 @dataclass
 class Config:
-    # Whisper
-    model: str = field(default_factory=lambda: os.getenv("VPAD_MODEL", os.getenv("VOICEFLOW_MODEL", "tiny.en")))
-
-    # Hotkey (pynput GlobalHotKeys format: "ctrl+space", "ctrl+alt+space", etc.)
-    hotkey: str = field(default_factory=lambda: os.getenv("VPAD_HOTKEY", os.getenv("VOICEFLOW_HOTKEY", "ctrl+space")))
-
+    # ── Speech-to-Text (STT) ────────────────────────────────────────────────
+    # Local faster-whisper model: tiny.en | base.en | small.en | distil-small.en | base | small
+    model: str = field(default_factory=lambda: _env_str("VPAD_MODEL", "VOICEFLOW_MODEL", "base.en"))
+    # STT provider: local | groq | openai | auto (auto uses Groq/OpenAI Whisper if key set, else local)
+    stt_provider: str = field(default_factory=lambda: _env_str("VPAD_STT_PROVIDER", default="local").lower())
+    # Whisper inference settings
+    device: str = field(default_factory=lambda: _env_str("VPAD_DEVICE", default="cpu"))
+    compute_type: str = field(default_factory=lambda: _env_str("VPAD_COMPUTE_TYPE", default="int8"))
+    beam_size: int = field(default_factory=lambda: _env_int("VPAD_BEAM_SIZE", 2))
     # Language: "auto" lets Whisper detect; else BCP-47 tag like "en", "fr"
-    language: str = field(default_factory=lambda: os.getenv("VPAD_LANGUAGE", os.getenv("VOICEFLOW_LANGUAGE", "auto")))
+    language: str = field(default_factory=lambda: _env_str("VPAD_LANGUAGE", "VOICEFLOW_LANGUAGE", "auto"))
 
-    # sounddevice device index; None = system default
+    # ── Hotkey & Interaction ────────────────────────────────────────────────
+    # Hotkey (e.g. "ctrl+space", "alt+space", "ctrl+alt+space")
+    hotkey: str = field(default_factory=lambda: _env_str("VPAD_HOTKEY", "VOICEFLOW_HOTKEY", "ctrl+space"))
+    # Hotkey mode:
+    #   hybrid — quick tap (< threshold) toggles hands-free; hold >= threshold records while held
+    #   toggle — press to start, press again to stop
+    #   hold   — push-to-talk (hold to record, release to transcribe)
+    hotkey_mode: str = field(default_factory=lambda: _env_str("VPAD_HOTKEY_MODE", default="hybrid").lower())
+    hold_threshold_ms: int = field(default_factory=lambda: _env_int("VPAD_HOLD_THRESHOLD_MS", 320))
+    live_preview: bool = field(default_factory=lambda: _env_bool("VPAD_LIVE_PREVIEW", True))
+    live_interval_s: float = field(default_factory=lambda: _env_float("VPAD_LIVE_INTERVAL", 1.1))
+    sound_cues: bool = field(default_factory=lambda: _env_bool("VPAD_SOUND_CUES", True))
+
+    # ── Audio Device ────────────────────────────────────────────────────────
     audio_device: int | None = field(default_factory=lambda: (
-        int(os.getenv("VPAD_AUDIO_DEVICE", os.getenv("VOICEFLOW_AUDIO_DEVICE", "")))
-        if (os.getenv("VPAD_AUDIO_DEVICE") or os.getenv("VOICEFLOW_AUDIO_DEVICE", "")).strip()
-        else None
+        int(raw) if (raw := _env_str("VPAD_AUDIO_DEVICE", "VOICEFLOW_AUDIO_DEVICE", "")) else None
     ))
 
-    # SQLite path — expand ~ so it works on all Linux users
-    db_path: Path = field(default_factory=lambda: Path(
-        os.getenv("VPAD_DB_PATH", os.getenv("VOICEFLOW_DB_PATH", "~/.local/share/vpad/vpad.db"))
+    # ── Post-Processing & AI Rewrite ────────────────────────────────────────
+    # Deterministic cleanup: off | light | medium
+    cleanup_level: str = field(default_factory=lambda: _env_str("VPAD_CLEANUP_LEVEL", default="medium").lower())
+    trailing_space: bool = field(default_factory=lambda: _env_bool("VPAD_TRAILING_SPACE", True))
+    # Optional AI cleanup: none | auto | groq | openai | gemini | ollama
+    ai_provider: str = field(default_factory=lambda: _env_str("VPAD_AI_PROVIDER", default="auto").lower())
+    ai_timeout_s: float = field(default_factory=lambda: _env_float("VPAD_AI_TIMEOUT", 3.0))
+    groq_api_key: str = field(default_factory=lambda: _env_str("GROQ_API_KEY", default=""))
+    groq_stt_model: str = field(default_factory=lambda: _env_str("VPAD_GROQ_STT_MODEL", default="whisper-large-v3-turbo"))
+    groq_llm_model: str = field(default_factory=lambda: _env_str("VPAD_GROQ_LLM_MODEL", default="llama-3.1-8b-instant"))
+    openai_api_key: str = field(default_factory=lambda: _env_str("OPENAI_API_KEY", default=""))
+    openai_llm_model: str = field(default_factory=lambda: _env_str("VPAD_OPENAI_LLM_MODEL", default="gpt-4o-mini"))
+    gemini_api_key: str = field(default_factory=lambda: _env_str("GEMINI_API_KEY", "GOOGLE_API_KEY", ""))
+    gemini_llm_model: str = field(default_factory=lambda: _env_str("VPAD_GEMINI_LLM_MODEL", default="gemini-2.5-flash"))
+    ollama_url: str = field(default_factory=lambda: _env_str("VPAD_OLLAMA_URL", default=""))
+    ollama_model: str = field(default_factory=lambda: _env_str("VPAD_OLLAMA_MODEL", default="llama3.2:3b"))
+
+    # Personal dictionary & snippets JSON path
+    dictionary_path: Path = field(default_factory=lambda: Path(
+        _env_str("VPAD_DICTIONARY_PATH", default="~/.config/vpad/dictionary.json")
     ).expanduser().resolve())
 
-    # Background sync interval (seconds)
-    sync_interval: int = field(default_factory=lambda: int(
-        os.getenv("VPAD_SYNC_INTERVAL", os.getenv("VOICEFLOW_SYNC_INTERVAL", "30"))
-    ))
+    # ── Injection ───────────────────────────────────────────────────────────
+    # auto (clipboard paste + restore, fallback to typing) | clipboard | type
+    inject_mode: str = field(default_factory=lambda: _env_str("VPAD_INJECT_MODE", default="auto").lower())
 
-    # Supabase
-    supabase_url: str = field(default_factory=lambda: os.getenv("SUPABASE_URL", os.getenv("PUBLIC_SUPABASE_URL", "")))
-    supabase_anon_key: str = field(default_factory=lambda: os.getenv("SUPABASE_ANON_KEY", os.getenv("PUBLIC_SUPABASE_ANON_KEY", "")))
-    supabase_service_role_key: str = field(default_factory=lambda: os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip())
-    user_id: str | None = field(default_factory=lambda: os.getenv("VPAD_USER_ID", "").strip() or None)
+    # ── Storage & Sync ──────────────────────────────────────────────────────
+    db_path: Path = field(default_factory=lambda: Path(
+        _env_str("VPAD_DB_PATH", "VOICEFLOW_DB_PATH", "~/.local/share/vpad/vpad.db")
+    ).expanduser().resolve())
+    sync_interval: int = field(default_factory=lambda: _env_int("VPAD_SYNC_INTERVAL", 30))
+
+    # Primary: Cloudflare Workers KV endpoint (e.g. https://vpad.moab.workers.dev or http://127.0.0.1:8787)
+    cloud_url: str = field(default_factory=lambda: _env_str("VPAD_CLOUD_URL", default="").rstrip("/"))
+    sync_token: str = field(default_factory=lambda: _env_str("VPAD_SYNC_TOKEN", default=""))
+
+    # Legacy optional Supabase fallback
+    supabase_url: str = field(default_factory=lambda: _env_str("SUPABASE_URL", "PUBLIC_SUPABASE_URL", ""))
+    supabase_anon_key: str = field(default_factory=lambda: _env_str("SUPABASE_ANON_KEY", "PUBLIC_SUPABASE_ANON_KEY", ""))
+    supabase_service_role_key: str = field(default_factory=lambda: _env_str("SUPABASE_SERVICE_ROLE_KEY", default=""))
+    user_id: str | None = field(default_factory=lambda: _env_str("VPAD_USER_ID", default="") or None)
+
+    @property
+    def kv_sync_enabled(self) -> bool:
+        return bool(self.cloud_url)
+
+    @property
+    def supabase_enabled(self) -> bool:
+        return bool(self.supabase_url and (self.supabase_anon_key or self.supabase_service_role_key))
 
     @property
     def cloud_enabled(self) -> bool:
-        return bool(self.supabase_url and (self.supabase_anon_key or self.supabase_service_role_key))
+        return self.kv_sync_enabled or self.supabase_enabled
+
+    @property
+    def effective_language(self) -> str | None:
+        """Return explicit language code, inferring 'en' for English-only *.en models."""
+        if self.language and self.language.lower() != "auto":
+            return self.language.lower()
+        if self.model.endswith(".en"):
+            return "en"
+        return None
 
 
 # Module-level singleton — import this everywhere

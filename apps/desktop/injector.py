@@ -1,188 +1,238 @@
 """
-injector.py — Insert text into the currently focused application.
+injector.py — Fast, lossless text insertion into the currently focused application.
 
-Strategy (Linux-first as per user requirement):
-
-  PRIMARY (Linux X11):
-    Use xdotool to type text character-by-character with proper modifier handling.
-    Command: xdotool type --clearmodifiers --delay 0 -- "<text>"
-    Advantage: no clipboard clobber, works in any X11 app.
-
-  FALLBACK (Linux Wayland or xdotool not found):
-    Copy to clipboard with pyperclip, then simulate Ctrl+V.
-    Prints a warning to stderr so the user knows which path is active.
-
-Detection:
-  - Check $XDG_SESSION_TYPE == "wayland" at startup.
-  - Check `which xdotool` at startup.
-  The chosen strategy is set once at module import and never re-evaluated.
+Upgrades over v1:
+- Clipboard-first (`auto` default) on X11 & Wayland: writes text via xsel/xclip/wl-copy,
+  pastes with Ctrl+Shift+V (terminals) or Ctrl+V (GUI), then restores prior clipboard.
+  This is instant, supports full UTF-8/Unicode/newlines, and never drops characters
+  like `xdotool type --delay 0` does in Electron/GTK/Chromium apps.
+- Automatic fallback to `xdotool type --clearmodifiers --delay 4` (X11) or
+  `ydotool` / `wtype` (Wayland) if clipboard tools are unavailable or `VPAD_INJECT_MODE=type`.
 """
 from __future__ import annotations
 
 import os
 import shutil
 import subprocess
-import sys
 import time
 
+from typing import Any
+
 import pyperclip
-from pynput.keyboard import Controller as KeyboardController
-from pynput.keyboard import Key
 
-_keyboard = KeyboardController()
+from apps.desktop.config import config
+from apps.desktop.context import AppContext, get_active_context
 
-
-def _detect_strategy() -> str:
-    session = os.getenv("XDG_SESSION_TYPE", "").lower()
-    if session == "wayland":
-        print(
-            "[injector] WARNING: Wayland session detected. "
-            "xdotool does not work on Wayland. "
-            "Falling back to clipboard injection (Ctrl+V).",
-            file=sys.stderr,
-            flush=True,
-        )
-        return "clipboard"
-
-    if shutil.which("xdotool") is None:
-        print(
-            "[injector] WARNING: xdotool not found. "
-            "Install it with: sudo apt install xdotool\n"
-            "Falling back to clipboard injection.",
-            file=sys.stderr,
-            flush=True,
-        )
-        return "clipboard"
-
-    return "xdotool"
+_keyboard: Any = None
 
 
-_STRATEGY = _detect_strategy()
+def _get_keyboard():
+    global _keyboard
+    if _keyboard is None:
+        from pynput.keyboard import Controller as KeyboardController
+
+        _keyboard = KeyboardController()
+    return _keyboard
 
 
-def inject(text: str) -> None:
-    """
-    Insert text at the current cursor position in the focused application.
-    Raises RuntimeError if injection fails.
-    """
-    if not text:
-        return
-
-    if _STRATEGY == "xdotool":
-        _inject_xdotool(text)
-    else:
-        _inject_clipboard(text)
+def _is_wayland() -> bool:
+    return os.getenv("XDG_SESSION_TYPE", "").lower() == "wayland"
 
 
-def _inject_xdotool(text: str) -> None:
-    """
-    Use xdotool to type text into the focused window.
-    --clearmodifiers releases any held modifier keys (e.g. the Ctrl from Ctrl+Space).
-    --delay 0 types at maximum speed (no per-character delay).
-    -- separates flags from text so text starting with '-' is safe.
-    """
+def _read_clipboard() -> tuple[str | None, bool]:
+    """Read current clipboard text safely. Returns `(text, ok)`."""
+    if _is_wayland() and shutil.which("wl-paste"):
+        try:
+            res = subprocess.run(
+                ["wl-paste", "--no-newline"],
+                capture_output=True,
+                text=True,
+                timeout=0.35,
+            )
+            if res.returncode == 0:
+                return res.stdout, True
+        except Exception:
+            pass
+
+    if shutil.which("xsel"):
+        try:
+            res = subprocess.run(
+                ["xsel", "-b", "-o"],
+                capture_output=True,
+                text=True,
+                timeout=0.35,
+            )
+            if res.returncode == 0:
+                return res.stdout, True
+        except Exception:
+            pass
+
+    if shutil.which("xclip"):
+        try:
+            res = subprocess.run(
+                ["xclip", "-selection", "clipboard", "-o"],
+                capture_output=True,
+                text=True,
+                timeout=0.35,
+            )
+            if res.returncode == 0:
+                return res.stdout, True
+        except Exception:
+            pass
+
     try:
+        return pyperclip.paste(), True
+    except Exception:
+        return None, False
+
+
+def _write_clipboard(text: str) -> bool:
+    """Write text to system clipboard without hanging."""
+    if _is_wayland() and shutil.which("wl-copy"):
+        try:
+            subprocess.run(["wl-copy", "--", text], check=True, timeout=0.5)
+            return True
+        except Exception:
+            pass
+
+    if shutil.which("xsel"):
+        try:
+            subprocess.run(["xsel", "-b", "-i"], input=text, text=True, check=True, timeout=0.5)
+            return True
+        except Exception:
+            pass
+
+    if shutil.which("xclip"):
+        try:
+            # Note: xclip forks to serve selection; capture_output=False or timeout protects against hang
+            proc = subprocess.Popen(
+                ["xclip", "-selection", "clipboard", "-i"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            assert proc.stdin is not None
+            proc.stdin.write(text.encode("utf-8"))
+            proc.stdin.close()
+            proc.wait(timeout=0.5)
+            if proc.returncode == 0:
+                return True
+        except Exception:
+            pass
+
+    try:
+        pyperclip.copy(text)
+        return True
+    except Exception:
+        return False
+
+
+def _trigger_paste(is_terminal: bool) -> bool:
+    """Send Ctrl+Shift+V (terminal) or Ctrl+V (GUI) via best available backend."""
+    if not _is_wayland() and shutil.which("xdotool"):
+        chord = "ctrl+shift+v" if is_terminal else "ctrl+v"
+        try:
+            subprocess.run(
+                ["xdotool", "key", "--clearmodifiers", chord],
+                check=True,
+                timeout=2.0,
+                capture_output=True,
+            )
+            return True
+        except Exception:
+            pass
+
+    if _is_wayland() and shutil.which("ydotool"):
+        # ydotool key codes: 29=LCtrl, 42=LShift, 47=V
+        try:
+            if is_terminal:
+                cmd = ["ydotool", "key", "29:1", "42:1", "47:1", "47:0", "42:0", "29:0"]
+            else:
+                cmd = ["ydotool", "key", "29:1", "47:1", "47:0", "29:0"]
+            subprocess.run(cmd, check=True, timeout=2.0, capture_output=True)
+            return True
+        except Exception:
+            pass
+
+    try:
+        from pynput.keyboard import Key
+
+        kb = _get_keyboard()
+        if is_terminal:
+            with kb.pressed(Key.ctrl):
+                with kb.pressed(Key.shift):
+                    kb.press("v")
+                    kb.release("v")
+        else:
+            with kb.pressed(Key.ctrl):
+                kb.press("v")
+                kb.release("v")
+        return True
+    except Exception:
+        return False
+
+
+def _inject_clipboard(text: str, is_terminal: bool) -> bool:
+    original, had_original = _read_clipboard()
+    if not _write_clipboard(text):
+        return False
+
+    time.sleep(0.05)  # allow X11/Wayland clipboard selection ownership to settle
+    pasted = _trigger_paste(is_terminal)
+    if not pasted:
+        return False
+
+    time.sleep(0.16)  # allow target app to read clipboard before restoring
+    if had_original and original is not None:
+        _write_clipboard(original)
+    return True
+
+
+def _inject_type(text: str) -> None:
+    if _is_wayland():
+        if shutil.which("wtype"):
+            subprocess.run(["wtype", "--", text], check=True, timeout=10, capture_output=True, text=True)
+            return
+        if shutil.which("ydotool"):
+            subprocess.run(["ydotool", "type", "--", text], check=True, timeout=10, capture_output=True, text=True)
+            return
+
+    if shutil.which("xdotool"):
+        # Use --delay 4 (not 0) so Electron/GTK/terminals don't drop characters
         subprocess.run(
-            ["xdotool", "type", "--clearmodifiers", "--delay", "0", "--", text],
+            ["xdotool", "type", "--clearmodifiers", "--delay", "4", "--", text],
             check=True,
             timeout=10,
             capture_output=True,
             text=True,
         )
+        return
+
+    _get_keyboard().type(text)
+
+
+def inject(text: str, context: AppContext | None = None) -> None:
+    """
+    Insert text at the current cursor position in the focused application.
+    Raises RuntimeError if all injection strategies fail.
+    """
+    if not text:
+        return
+
+    ctx = context or get_active_context()
+    mode = config.inject_mode
+
+    if mode in ("auto", "clipboard"):
+        if _inject_clipboard(text, is_terminal=ctx.is_terminal):
+            return
+        if mode == "clipboard":
+            raise RuntimeError("Clipboard injection failed.")
+
+    try:
+        _inject_type(text)
     except subprocess.CalledProcessError as exc:
-        raise RuntimeError(f"xdotool injection failed: {exc.stderr}") from exc
+        raise RuntimeError(f"Text injection failed: {exc.stderr}") from exc
     except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("xdotool injection timed out.") from exc
-
-
-def _is_terminal_focused() -> bool:
-    """
-    Detect whether the currently active window is a terminal emulator.
-    Checks WM_CLASS and _NET_WM_NAME via xprop if available.
-    """
-    terminal_identifiers = {
-        "gnome-terminal",
-        "alacritty",
-        "kitty",
-        "konsole",
-        "xterm",
-        "terminator",
-        "tilix",
-        "xfce4-terminal",
-        "urxvt",
-        "rxvt",
-        "st-256color",
-        "foot",
-        "wezterm",
-        "hyper",
-        "termius",
-        "tabby",
-    }
-    try:
-        # Get active window ID
-        res = subprocess.run(
-            ["xprop", "-root", "_NET_ACTIVE_WINDOW"],
-            capture_output=True,
-            text=True,
-            timeout=0.5,
-        )
-        if res.returncode != 0 or not res.stdout:
-            return False
-
-        line = res.stdout.strip()
-        win_id = line.split()[-1]
-        if not win_id or win_id in ("0x0", "0"):
-            return False
-
-        # Get window class and name
-        prop_res = subprocess.run(
-            ["xprop", "-id", win_id, "WM_CLASS", "_NET_WM_NAME"],
-            capture_output=True,
-            text=True,
-            timeout=0.5,
-        )
-        if prop_res.returncode == 0 and prop_res.stdout:
-            info_lower = prop_res.stdout.lower()
-            return any(t in info_lower for t in terminal_identifiers)
-    except Exception:
-        pass
-    return False
-
-
-def _inject_clipboard(text: str) -> None:
-    """
-    Copy text to clipboard and simulate the appropriate paste keystroke:
-    - In terminal emulators on Linux: Ctrl+Shift+V
-    - In GUI applications: Ctrl+V
-    Falls back to typing character-by-character if clipboard simulation is unavailable.
-    """
-    is_terminal = _is_terminal_focused()
-
-    original = ""
-    try:
-        original = pyperclip.paste()
-    except Exception:
-        pass
-
-    pyperclip.copy(text)
-    time.sleep(0.06)   # let clipboard settle
-
-    if is_terminal:
-        # Terminal shortcut: Ctrl + Shift + V
-        with _keyboard.pressed(Key.ctrl):
-            with _keyboard.pressed(Key.shift):
-                _keyboard.press("v")
-                _keyboard.release("v")
-    else:
-        # Standard GUI shortcut: Ctrl + V
-        with _keyboard.pressed(Key.ctrl):
-            _keyboard.press("v")
-            _keyboard.release("v")
-
-    time.sleep(0.12)    # let paste complete before restoring clipboard
-
-    try:
-        pyperclip.copy(original)
-    except Exception:
-        pass
-
+        raise RuntimeError("Text injection timed out.") from exc
+    except Exception as exc:
+        raise RuntimeError(f"Text injection failed: {exc}") from exc

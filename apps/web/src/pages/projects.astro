@@ -79,87 +79,96 @@ import Base from '../layouts/Base.astro';
 </Base>
 
 <script>
-  import { supabase } from '../lib/supabase';
+  import { getCachedProjects, type CachedProject } from '../lib/idb';
+  import {
+    syncWithCloud,
+    saveProjectLocalFirst,
+    deleteProjectLocalFirst,
+    escapeHtml,
+  } from '../lib/cloud';
+
   const palette = ['bg-signature-cream', 'bg-signature-peach', 'bg-signature-yellow', 'bg-signature-mint', 'bg-signature-lilac'];
+  let allProjects: CachedProject[] = [];
   let pendingDeleteProjectId: string | null = null;
 
-  async function loadProjects() {
+  function renderProjects() {
     const listEl = document.getElementById('projects-list');
     if (!listEl) return;
 
-    try {
-      const { data } = await supabase
-        .from('projects')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (data && data.length > 0) {
-        listEl.innerHTML = data.map((p, idx) => {
-          const bg = palette[idx % palette.length];
-          return `
-          <div class="p-6 border-2 border-ink ${bg} rounded-2xl shadow-editorial-pop flex flex-col justify-between group">
-            <div>
-              <div class="flex items-center justify-between mb-4">
-                <div class="w-10 h-10 rounded-xl bg-canvas-pure border-2 border-ink flex items-center justify-center text-sm font-mono font-black text-ink shadow-editorial-pop-sm">
-                  ${p.name.charAt(0).toUpperCase()}
-                </div>
-                <button
-                  data-delete-project="${p.id}"
-                  title="Delete project"
-                  class="delete-project-btn text-white bg-signature-coral hover:bg-signature-coral-dark p-1.5 rounded-lg border border-ink transition shadow-editorial-pop-sm"
-                >
-                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                  </svg>
-                </button>
+    if (allProjects.length > 0) {
+      listEl.innerHTML = allProjects.map((p, idx) => {
+        const bg = palette[idx % palette.length];
+        return `
+        <div class="p-6 border-2 border-ink ${bg} rounded-2xl shadow-editorial-pop flex flex-col justify-between group">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <div class="w-10 h-10 rounded-xl bg-canvas-pure border-2 border-ink flex items-center justify-center text-sm font-mono font-black text-ink shadow-editorial-pop-sm">
+                ${escapeHtml(p.name.charAt(0).toUpperCase())}
               </div>
-              <h3 class="font-display font-black text-ink text-lg tracking-tight">${p.name}</h3>
-              <p class="text-xs text-ink/80 mt-1 font-medium">Created ${new Date(p.created_at).toLocaleDateString()}</p>
+              <button
+                data-delete-project="${escapeHtml(p.id)}"
+                title="Delete project"
+                class="delete-project-btn text-white bg-signature-coral hover:bg-signature-coral-dark p-1.5 rounded-lg border border-ink transition shadow-editorial-pop-sm"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                </svg>
+              </button>
             </div>
-            <div class="mt-5 space-y-2">
-              <div class="flex items-center gap-2">
-                <a href="/notes" class="flex-1 text-center px-3 py-1.5 bg-canvas-pure hover:bg-white border-2 border-ink rounded-xl text-xs font-bold text-ink shadow-editorial-pop-sm transition">
-                  View Notes →
-                </a>
-                <a href="/history" class="flex-1 text-center px-3 py-1.5 bg-canvas-pure hover:bg-white border-2 border-ink rounded-xl text-xs font-bold text-ink shadow-editorial-pop-sm transition">
-                  Dictations →
-                </a>
-              </div>
-              <div class="pt-2 border-t-2 border-ink/15 flex items-center justify-between text-xs text-ink font-bold">
-                <span>Active Workspace</span>
-                <span class="text-ink font-mono text-[10px] bg-canvas-pure px-2 py-0.5 rounded border border-ink">${p.id.slice(0, 8)}</span>
-              </div>
+            <h3 class="font-display font-black text-ink text-lg tracking-tight">${escapeHtml(p.name)}</h3>
+            <p class="text-xs text-ink/80 mt-1 font-medium">Created ${new Date(p.created_at).toLocaleDateString()}</p>
+          </div>
+          <div class="mt-5 space-y-2">
+            <div class="flex items-center gap-2">
+              <a href="/notes" class="flex-1 text-center px-3 py-1.5 bg-canvas-pure hover:bg-white border-2 border-ink rounded-xl text-xs font-bold text-ink shadow-editorial-pop-sm transition">
+                View Notes →
+              </a>
+              <a href="/history" class="flex-1 text-center px-3 py-1.5 bg-canvas-pure hover:bg-white border-2 border-ink rounded-xl text-xs font-bold text-ink shadow-editorial-pop-sm transition">
+                Dictations →
+              </a>
+            </div>
+            <div class="pt-2 border-t-2 border-ink/15 flex items-center justify-between text-xs text-ink font-bold">
+              <span>Active Workspace</span>
+              <span class="text-ink font-mono text-[10px] bg-canvas-pure px-2 py-0.5 rounded border border-ink">${escapeHtml(p.id.slice(0, 8))}</span>
             </div>
           </div>
-        `;
-        }).join('');
+        </div>
+      `;
+      }).join('');
 
-        listEl.querySelectorAll('.delete-project-btn').forEach(btn => {
-          btn.addEventListener('click', (e) => {
-            const id = (e.currentTarget as HTMLElement).getAttribute('data-delete-project');
-            if (!id) return;
-            pendingDeleteProjectId = id;
-            document.getElementById('delete-project-dialog')?.classList.remove('hidden');
-          });
+      listEl.querySelectorAll('.delete-project-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          const id = (e.currentTarget as HTMLElement).getAttribute('data-delete-project');
+          if (!id) return;
+          pendingDeleteProjectId = id;
+          document.getElementById('delete-project-dialog')?.classList.remove('hidden');
         });
-      } else {
-        listEl.innerHTML = `
-          <div class="col-span-full text-center py-16 text-muted text-sm border-2 border-dashed border-ink rounded-2xl bg-canvas-pure p-8">
-            <p class="font-bold text-ink text-base">No workspaces created yet.</p>
-            <p class="text-xs text-muted mt-1.5 font-medium">Click "New Project" to organize your notes by topic or client.</p>
-          </div>
-        `;
-      }
-    } catch (_) {
+      });
+    } else {
       listEl.innerHTML = `
         <div class="col-span-full text-center py-16 text-muted text-sm border-2 border-dashed border-ink rounded-2xl bg-canvas-pure p-8">
-          <p class="font-bold text-ink">Could not load workspaces.</p>
+          <p class="font-bold text-ink text-base">No workspaces created yet.</p>
+          <p class="text-xs text-muted mt-1.5 font-medium">Click "New Project" to organize your notes by topic or client.</p>
         </div>
       `;
     }
   }
 
-  // Modal open & close
+  async function loadProjects() {
+    try {
+      allProjects = await getCachedProjects();
+    } catch {
+      allProjects = [];
+    }
+    renderProjects();
+
+    const synced = await syncWithCloud();
+    if (synced) {
+      allProjects = await getCachedProjects();
+      renderProjects();
+    }
+  }
+
   const projectModal = document.getElementById('new-project-modal');
   document.getElementById('new-project-btn')?.addEventListener('click', () => {
     projectModal?.classList.remove('hidden');
@@ -172,7 +181,6 @@ import Base from '../layouts/Base.astro';
     projectModal?.classList.add('hidden');
   });
 
-  // Create project submit
   document.getElementById('project-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const input = document.getElementById('project-name-input') as HTMLInputElement;
@@ -181,34 +189,13 @@ import Base from '../layouts/Base.astro';
     if (!name) return;
     if (errorEl) errorEl.classList.add('hidden');
 
-    const { data: { session } } = await supabase.auth.getSession();
-    const currentUserId = session?.user?.id || null;
-
-    try {
-      const { error } = await supabase.from('projects').insert({
-        id: crypto.randomUUID(),
-        name,
-        user_id: currentUserId,
-      });
-      if (error) {
-        if (errorEl) {
-          errorEl.textContent = `Error creating workspace: ${error.message}`;
-          errorEl.classList.remove('hidden');
-        }
-        return;
-      }
-      input.value = '';
-      projectModal?.classList.add('hidden');
-      loadProjects();
-    } catch (err: any) {
-      if (errorEl) {
-        errorEl.textContent = `Could not save workspace: ${err.message || err}`;
-        errorEl.classList.remove('hidden');
-      }
-    }
+    const created = await saveProjectLocalFirst(name);
+    allProjects.unshift(created);
+    input.value = '';
+    projectModal?.classList.add('hidden');
+    renderProjects();
   });
 
-  // Delete project actions
   document.getElementById('cancel-delete-project-btn')?.addEventListener('click', () => {
     pendingDeleteProjectId = null;
     document.getElementById('delete-project-dialog')?.classList.add('hidden');
@@ -220,10 +207,9 @@ import Base from '../layouts/Base.astro';
     pendingDeleteProjectId = null;
     document.getElementById('delete-project-dialog')?.classList.add('hidden');
 
-    try {
-      await supabase.from('projects').delete().eq('id', id);
-    } catch (_) {}
-    loadProjects();
+    await deleteProjectLocalFirst(id);
+    allProjects = allProjects.filter((p) => p.id !== id);
+    renderProjects();
   });
 
   loadProjects();

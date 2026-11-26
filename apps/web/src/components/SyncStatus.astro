@@ -1,32 +1,41 @@
 ---
 ---
-<div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-canvas-pure border-2 border-ink shadow-editorial-pop-sm text-xs font-bold text-ink">
-  <span id="sync-indicator" class="relative flex h-2.5 w-2.5">
+<div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-canvas-pure border-2 border-ink shadow-editorial-pop-sm text-xs font-bold text-ink whitespace-nowrap">
+  <span id="sync-indicator" class="relative flex h-2.5 w-2.5 shrink-0">
     <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
     <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border border-ink"></span>
   </span>
-  <span id="sync-text" class="text-ink font-mono text-[11px] uppercase tracking-wider">Sync Active</span>
+  <span id="sync-text" class="text-ink font-mono text-[11px] uppercase tracking-wider">Checking Sync…</span>
 </div>
 
 <script>
-  window.addEventListener('online', () => {
+  import { checkCloudHealth } from '../lib/cloud';
+
+  async function refreshStatus() {
     const indicator = document.getElementById('sync-indicator');
     const text = document.getElementById('sync-text');
-    if (indicator) {
+    if (!indicator || !text) return;
+
+    if (!navigator.onLine) {
+      indicator.innerHTML = '<span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500 border border-ink"></span>';
+      text.textContent = 'Offline (IndexedDB)';
+      return;
+    }
+
+    const health = await checkCloudHealth();
+    if (health.available) {
       indicator.innerHTML = `
         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border border-ink"></span>
       `;
+      text.textContent = 'Cloudflare KV Active';
+    } else {
+      indicator.innerHTML = '<span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-sky-500 border border-ink"></span>';
+      text.textContent = 'Local-First (IndexedDB)';
     }
-    if (text) text.textContent = 'Real-time sync active';
-  });
+  }
 
-  window.addEventListener('offline', () => {
-    const indicator = document.getElementById('sync-indicator');
-    const text = document.getElementById('sync-text');
-    if (indicator) {
-      indicator.innerHTML = '<span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>';
-    }
-    if (text) text.textContent = 'Offline (local cache)';
-  });
+  window.addEventListener('online', refreshStatus);
+  window.addEventListener('offline', refreshStatus);
+  refreshStatus();
 </script>

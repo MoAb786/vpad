@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 ---
-<Base title="Sign In & Sync Methods">
+<Base title="Sync Setup">
   <div class="max-w-xl mx-auto my-8 sm:my-12 p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop">
     <div class="text-center mb-8">
       <div class="w-12 h-12 rounded-xl bg-signature-coral border-2 border-ink text-white flex items-center justify-center mx-auto mb-3 shadow-editorial-pop-sm">
@@ -11,138 +11,75 @@ import Base from '../../layouts/Base.astro';
           <line x1="12" y1="19" x2="12" y2="22"></line>
         </svg>
       </div>
-      <h1 class="text-3xl font-display font-black text-ink tracking-tight">Sync & Account Setup</h1>
+      <h1 class="text-3xl font-display font-black text-ink tracking-tight">Cloudflare KV Sync Setup</h1>
       <p class="text-xs sm:text-sm text-muted mt-1.5 font-medium leading-relaxed">
-        Choose how you want your notes & dictations synchronized across your devices.
+        Sync text, notes, and workspaces across devices with 1 GB Cloudflare Workers KV — never pauses on inactivity.
       </p>
     </div>
 
-    <!-- 3 Options Switcher Tabs -->
-    <div class="grid grid-cols-3 gap-2 p-1.5 bg-surface-soft border-2 border-ink rounded-xl mb-6 text-center text-xs font-bold">
+    <div class="grid grid-cols-2 gap-2 p-1.5 bg-surface-soft border-2 border-ink rounded-xl mb-6 text-center text-xs font-bold">
       <button
         type="button"
         id="tab-btn-1"
-        class="tab-btn py-2 px-1 rounded-lg bg-signature-yellow text-ink border-2 border-ink shadow-editorial-pop-sm transition"
+        class="tab-btn py-2 px-2 rounded-lg bg-signature-yellow text-ink border-2 border-ink shadow-editorial-pop-sm transition"
       >
-        1. Cloud Login
+        1. Sync Key (KV)
       </button>
       <button
         type="button"
         id="tab-btn-2"
-        class="tab-btn py-2 px-1 rounded-lg text-body hover:text-ink transition border-2 border-transparent"
+        class="tab-btn py-2 px-2 rounded-lg text-body hover:text-ink transition border-2 border-transparent"
       >
-        2. Google Drive
-      </button>
-      <button
-        type="button"
-        id="tab-btn-3"
-        class="tab-btn py-2 px-1 rounded-lg text-body hover:text-ink transition border-2 border-transparent"
-      >
-        3. Local Sync
+        2. Local Export / Backup
       </button>
     </div>
 
-    <!-- Option 1: Email + Password / Sync Key -->
     <div id="tab-content-1" class="tab-pane space-y-4">
       <div class="p-3.5 bg-signature-cream border-2 border-ink rounded-xl text-xs text-ink font-medium leading-relaxed">
-        <strong class="font-bold">Instant Cloud Sync:</strong> Sign in with your email and password. No email verification waiting needed. Your desktop and mobile devices immediately sync in real-time.
+        <strong class="font-bold">Personal KV Sync Key:</strong> Enter any secret passphrase below and set the same value as <code class="font-mono font-bold bg-canvas-pure px-1 rounded border border-ink">VPAD_SYNC_TOKEN</code> in your desktop <code class="font-mono font-bold">.env</code>.
       </div>
 
-      <form id="password-login-form" class="space-y-4">
+      <form id="sync-key-form" class="space-y-4">
         <div>
-          <label for="email-input" class="block text-xs font-mono font-bold uppercase text-ink mb-1.5">Email Address</label>
-          <input
-            id="email-input"
-            type="email"
-            placeholder="you@example.com"
-            required
-            class="w-full bg-surface-soft border-2 border-ink rounded-xl px-4 py-2.5 text-sm text-ink font-bold focus:outline-none focus:bg-canvas-pure transition shadow-card-subtle"
-          />
-        </div>
-        <div>
-          <label for="password-input" class="block text-xs font-mono font-bold uppercase text-ink mb-1.5">Password / Secret Key</label>
-          <div class="relative">
+          <label for="sync-key-input" class="block text-xs font-mono font-bold uppercase text-ink mb-1.5">Sync Key / Passphrase</label>
+          <div class="flex gap-2">
             <input
-              id="password-input"
-              type="password"
-              placeholder="••••••••••••"
-              required
-              class="w-full bg-surface-soft border-2 border-ink rounded-xl pl-4 pr-11 py-2.5 text-sm text-ink font-bold focus:outline-none focus:bg-canvas-pure transition shadow-card-subtle"
+              id="sync-key-input"
+              type="text"
+              placeholder="e.g. vpad-my-secret-passphrase"
+              class="flex-1 bg-surface-soft border-2 border-ink rounded-xl px-4 py-2.5 text-sm text-ink font-mono font-bold focus:outline-none focus:bg-canvas-pure transition shadow-card-subtle"
             />
             <button
               type="button"
-              id="toggle-pwd-btn"
-              title="Show or hide password"
-              aria-label="Toggle password visibility"
-              class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-ink/70 hover:text-ink transition"
+              id="generate-key-btn"
+              class="px-3 py-2 bg-signature-yellow hover:bg-yellow-400 border-2 border-ink rounded-xl text-xs font-bold text-ink shadow-editorial-pop-sm whitespace-nowrap"
             >
-              <svg id="pwd-eye-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-              </svg>
+              Generate
             </button>
           </div>
         </div>
         <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
           <button
             type="submit"
-            id="signin-btn"
             class="flex-1 bg-ink hover:bg-black rounded-xl px-4 py-2.5 font-bold text-xs uppercase tracking-wider text-white border-2 border-ink transition shadow-editorial-pop-sm"
           >
-            Sign In
+            Save & Sync Now
           </button>
           <button
             type="button"
-            id="signup-btn"
-            class="flex-1 bg-signature-yellow hover:bg-yellow-400 rounded-xl px-4 py-2.5 font-bold text-xs uppercase tracking-wider text-ink border-2 border-ink transition shadow-editorial-pop-sm"
+            id="clear-key-btn"
+            class="bg-canvas-pure hover:bg-surface-soft rounded-xl px-4 py-2.5 font-bold text-xs uppercase tracking-wider text-ink border-2 border-ink transition shadow-editorial-pop-sm"
           >
-            Create Account
+            Use Default Workspace
           </button>
         </div>
       </form>
     </div>
 
-    <!-- Option 2: Google Drive Cloud Sync -->
     <div id="tab-content-2" class="tab-pane hidden space-y-4">
-      <div class="p-4 bg-signature-peach/40 border-2 border-ink rounded-xl text-xs text-ink font-medium leading-relaxed">
-        <div class="font-bold mb-1 text-sm">Google Drive Private Sync:</div>
-        Link your personal Google Drive account. Vpad stores notes & audio transcriptions inside your private <code class="bg-canvas-pure px-1 py-0.5 rounded border border-ink font-mono font-bold">Google Drive/vpad/</code> directory without requiring third-party cloud hosting.
-      </div>
-
-      <button
-        type="button"
-        id="google-signin-btn"
-        class="w-full flex items-center justify-center gap-3 bg-canvas-pure hover:bg-surface-soft border-2 border-ink rounded-xl px-4 py-3 text-sm font-bold text-ink shadow-editorial-pop-sm transition"
-      >
-        <svg class="w-5 h-5" viewBox="0 0 24 24">
-          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-        </svg>
-        <span>Sign in with Google</span>
-      </button>
-
-      <p class="text-[11px] text-muted text-center leading-normal">
-        Uses Google OAuth to read and write your dedicated Vpad sync directory.
-      </p>
-    </div>
-
-    <!-- Option 3: Local Folder / Syncthing Sync -->
-    <div id="tab-content-3" class="tab-pane hidden space-y-4">
       <div class="p-4 bg-signature-mint border-2 border-ink rounded-xl text-xs text-ink font-medium leading-relaxed">
-        <div class="font-bold mb-1 text-sm">Offline Local Folder Sync (Obsidian / Syncthing style):</div>
-        No accounts, no clouds. Point your Vpad desktop agent to an auto-syncing folder (like Dropbox, Google Drive desktop client, or Syncthing).
-      </div>
-
-      <div class="p-4 bg-surface-soft border-2 border-ink rounded-xl text-xs font-mono text-ink space-y-2">
-        <p class="text-body font-sans font-medium">To sync via local folder, update your desktop <code class="font-bold">.env</code>:</p>
-        <div class="p-2.5 bg-canvas-pure border border-ink rounded-lg font-bold select-all overflow-x-auto">
-          VPAD_DB_PATH="~/Google Drive/vpad/vpad.db"
-        </div>
-        <p class="text-[11px] text-muted font-sans mt-1">
-          Or export your transcripts and notes as JSON / Markdown anytime from the dashboard.
-        </p>
+        <div class="font-bold mb-1 text-sm">Offline-First Data Portability:</div>
+        All dictations and notes live in your browser's IndexedDB and desktop SQLite (<code class="font-mono font-bold">~/.local/share/vpad/vpad.db</code>). Export a clean JSON snapshot anytime.
       </div>
 
       <button
@@ -150,7 +87,7 @@ import Base from '../../layouts/Base.astro';
         id="export-data-btn"
         class="w-full bg-signature-yellow hover:bg-yellow-400 rounded-xl px-4 py-2.5 font-bold text-xs uppercase tracking-wider text-ink border-2 border-ink transition shadow-editorial-pop-sm"
       >
-        Export All Local Transcripts to JSON
+        Export Local Transcripts & Notes to JSON
       </button>
     </div>
 
@@ -162,39 +99,17 @@ import Base from '../../layouts/Base.astro';
 </Base>
 
 <script>
-  import { supabase } from '../../lib/supabase';
-  import { getCachedTranscriptions } from '../../lib/idb';
+  import { getCachedNotes, getCachedProjects, getCachedTranscriptions } from '../../lib/idb';
+  import { getSyncToken, setSyncToken, syncWithCloud } from '../../lib/cloud';
 
-  // Password visibility toggle
-  const pwdInput = document.getElementById('password-input') as HTMLInputElement;
-  const togglePwdBtn = document.getElementById('toggle-pwd-btn');
-  const eyeIcon = document.getElementById('pwd-eye-icon');
+  const msg = document.getElementById('msg');
+  const keyInput = document.getElementById('sync-key-input') as HTMLInputElement | null;
+  if (keyInput) keyInput.value = getSyncToken();
 
-  togglePwdBtn?.addEventListener('click', () => {
-    if (!pwdInput) return;
-    if (pwdInput.type === 'password') {
-      pwdInput.type = 'text';
-      if (eyeIcon) {
-        eyeIcon.innerHTML = `
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/>
-        `;
-      }
-    } else {
-      pwdInput.type = 'password';
-      if (eyeIcon) {
-        eyeIcon.innerHTML = `
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-        `;
-      }
-    }
-  });
-
-  // Tab Switching
-  const tabs = ['1', '2', '3'];
-  tabs.forEach(tabId => {
+  const tabs = ['1', '2'];
+  tabs.forEach((tabId) => {
     document.getElementById(`tab-btn-${tabId}`)?.addEventListener('click', () => {
-      tabs.forEach(t => {
+      tabs.forEach((t) => {
         const btn = document.getElementById(`tab-btn-${t}`);
         const pane = document.getElementById(`tab-content-${t}`);
         if (t === tabId) {
@@ -210,107 +125,51 @@ import Base from '../../layouts/Base.astro';
     });
   });
 
-  // 1. Password / Sync Key Sign In
-  document.getElementById('password-login-form')?.addEventListener('submit', async (e) => {
+  document.getElementById('generate-key-btn')?.addEventListener('click', () => {
+    if (keyInput) {
+      keyInput.value = `vpad-${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    }
+  });
+
+  document.getElementById('sync-key-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const email = (document.getElementById('email-input') as HTMLInputElement).value.trim();
-    const password = (document.getElementById('password-input') as HTMLInputElement).value.trim();
-    if (!email || !password) return;
-
-    msg.textContent = 'Authenticating…';
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) {
-        console.error('Sign-in error details:', error);
-        msg.innerHTML = `
-          <div class="p-3 bg-red-50 border-2 border-signature-coral rounded-xl text-left text-xs text-signature-coral font-medium">
-            <strong>❌ Sign In Failed:</strong> ${error.message}
-            <div class="text-[10px] text-muted font-mono mt-1">Status: ${error.status || 'unknown'}</div>
-          </div>
-        `;
-      } else if (data.session) {
-        msg.innerHTML = '<span class="text-emerald-700 font-bold">✅ Logged in successfully! Redirecting…</span>';
-        setTimeout(() => { window.location.href = '/'; }, 1000);
-      }
-    } catch (err: any) {
-      msg.innerHTML = `<span class="text-signature-coral">Error: ${err.message || err}</span>`;
+    const val = keyInput?.value.trim() || '';
+    setSyncToken(val);
+    if (msg) msg.textContent = 'Syncing with Cloudflare KV…';
+    const ok = await syncWithCloud();
+    if (msg) {
+      msg.innerHTML = ok
+        ? '<span class="text-emerald-700 font-bold">✅ Sync Key saved & synced with Cloudflare KV!</span>'
+        : '<span class="text-ink font-bold">✅ Sync Key saved locally (KV remote sync active when Worker KV is running).</span>';
     }
   });
 
-  // 1. Password / Sync Key Sign Up
-  document.getElementById('signup-btn')?.addEventListener('click', async () => {
-    const email = (document.getElementById('email-input') as HTMLInputElement).value.trim();
-    const password = (document.getElementById('password-input') as HTMLInputElement).value.trim();
-    if (!email || !password) {
-      msg.innerHTML = '<span class="text-signature-coral font-bold">Please enter an email and password to create an account.</span>';
-      return;
-    }
-
-    msg.textContent = 'Creating account…';
-    try {
-      const { data, error } = await supabase.auth.signUp({ email, password });
-      if (error) {
-        console.error('Sign-up error details:', error);
-        msg.innerHTML = `
-          <div class="p-3 bg-red-50 border-2 border-signature-coral rounded-xl text-left text-xs text-signature-coral font-medium">
-            <strong>❌ Create Account Failed:</strong> ${error.message}
-            <div class="text-[10px] text-muted font-mono mt-1">Status: ${error.status || 'unknown'}</div>
-          </div>
-        `;
-      } else if (data.session) {
-        msg.innerHTML = '<span class="text-emerald-700 font-bold">✅ Account created & logged in! Redirecting…</span>';
-        setTimeout(() => { window.location.href = '/'; }, 1000);
-      } else if (data.user && !data.session) {
-        msg.innerHTML = `
-          <div class="text-amber-900 bg-amber-50 p-3.5 rounded-xl border-2 border-amber-400 text-left text-xs font-sans">
-            <strong>⚠️ Account registered, but Supabase requires confirmation!</strong><br/>
-            Because SMTP email isn't configured, Supabase didn't send a verification email.<br/><br/>
-            <strong>Fix in 1 click in Supabase Dashboard:</strong><br/>
-            1. Open <a href="https://supabase.com/dashboard/project/wtzztzlakcfbersjabey/auth/providers" target="_blank" class="underline font-bold text-ink">Authentication → Providers → Email</a>.<br/>
-            2. Toggle <strong>"Confirm email"</strong> to <strong>OFF</strong>.<br/>
-            3. Click <strong>Save</strong>. You can then log in immediately without emails!
-          </div>
-        `;
-      }
-    } catch (err: any) {
-      msg.innerHTML = `<span class="text-signature-coral">Error: ${err.message || err}</span>`;
-    }
+  document.getElementById('clear-key-btn')?.addEventListener('click', () => {
+    setSyncToken('');
+    if (keyInput) keyInput.value = '';
+    if (msg) msg.innerHTML = '<span class="text-ink font-bold">Cleared custom Sync Key (using default workspace).</span>';
   });
 
-  // 2. Google OAuth Sign In
-  document.getElementById('google-signin-btn')?.addEventListener('click', async () => {
-    msg.textContent = 'Redirecting to Google Sign-In…';
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
-          scopes: 'https://www.googleapis.com/auth/drive.file',
-        },
-      });
-      if (error) {
-        msg.innerHTML = `<span class="text-signature-coral">Google Sign-in: ${error.message}</span>`;
-      }
-    } catch (err: any) {
-      msg.innerHTML = `<span class="text-signature-coral">OAuth error: ${err.message || err}</span>`;
-    }
-  });
-
-  // 3. Local Export
   document.getElementById('export-data-btn')?.addEventListener('click', async () => {
     try {
-      const items = await getCachedTranscriptions(500);
-      const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+      const [transcriptions, notes, projects] = await Promise.all([
+        getCachedTranscriptions(500),
+        getCachedNotes(),
+        getCachedProjects(),
+      ]);
+      const blob = new Blob(
+        [JSON.stringify({ exported_at: new Date().toISOString(), transcriptions, notes, projects }, null, 2)],
+        { type: 'application/json' }
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `vpad-transcripts-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `vpad-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      msg.innerHTML = '<span class="text-emerald-700 font-bold">✅ Exported to JSON file!</span>';
+      if (msg) msg.innerHTML = '<span class="text-emerald-700 font-bold">✅ Exported backup JSON!</span>';
     } catch (e: any) {
-      msg.innerHTML = `<span class="text-signature-coral">Export failed: ${e.message}</span>`;
+      if (msg) msg.innerHTML = `<span class="text-signature-coral">Export failed: ${e.message}</span>`;
     }
   });
 </script>
-

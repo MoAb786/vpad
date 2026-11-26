@@ -10,18 +10,18 @@ import Base from '../layouts/Base.astro';
       <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">Personal Notes</h1>
       <p class="text-body text-base mt-1.5 font-normal">Organize your thoughts, dictated drafts, and meeting takeaways</p>
     </div>
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-3 shrink-0">
       <select
         id="project-filter-select"
-        class="bg-canvas-pure border-2 border-ink rounded-xl px-3 py-2.5 text-xs font-bold text-ink shadow-editorial-pop-sm focus:outline-none"
+        class="bg-canvas-pure border-2 border-ink rounded-xl px-3 py-2.5 text-xs font-bold text-ink shadow-editorial-pop-sm focus:outline-none whitespace-nowrap"
       >
         <option value="">All Workspaces</option>
       </select>
       <button
         id="new-note-btn"
-        class="px-5 py-2.5 bg-signature-coral hover:bg-signature-coral-dark text-white font-bold text-xs uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm transition flex items-center gap-2"
+        class="px-5 py-2.5 bg-signature-coral hover:bg-signature-coral-dark text-white font-bold text-xs uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm transition flex items-center gap-2 whitespace-nowrap shrink-0"
       >
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
         </svg>
         <span>Create Note</span>
@@ -98,39 +98,38 @@ import Base from '../layouts/Base.astro';
 </Base>
 
 <script>
-  import { supabase } from '../lib/supabase';
-  import { getCachedNotes, cacheNote, deleteCachedNote, type CachedNote } from '../lib/idb';
-
-  interface Project {
-    id: string;
-    name: string;
-  }
+  import { getCachedNotes, getCachedProjects, type CachedNote, type CachedProject } from '../lib/idb';
+  import {
+    syncWithCloud,
+    saveNoteLocalFirst,
+    deleteNoteLocalFirst,
+    escapeHtml,
+  } from '../lib/cloud';
 
   let localNotes: CachedNote[] = [];
-  let allProjects: Project[] = [];
+  let allProjects: CachedProject[] = [];
   let selectedFilterProject = '';
   const noteColors = ['bg-signature-cream', 'bg-signature-peach', 'bg-signature-mint', 'bg-signature-yellow', 'bg-signature-lilac'];
   let pendingDeleteId: string | null = null;
 
-  async function loadProjects() {
-    try {
-      const { data } = await supabase.from('projects').select('id, name').order('name');
-      if (data) {
-        allProjects = data;
-        const filterSelect = document.getElementById('project-filter-select') as HTMLSelectElement;
-        const modalSelect = document.getElementById('modal-project-id') as HTMLSelectElement;
-        
-        if (filterSelect) {
-          filterSelect.innerHTML = '<option value="">All Workspaces</option>' +
-            allProjects.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
-          filterSelect.value = selectedFilterProject;
-        }
-        if (modalSelect) {
-          modalSelect.innerHTML = '<option value="">No Workspace</option>' +
-            allProjects.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
-        }
-      }
-    } catch (_) {}
+  function renderProjectSelectors() {
+    const filterSelect = document.getElementById('project-filter-select') as HTMLSelectElement | null;
+    const modalSelect = document.getElementById('modal-project-id') as HTMLSelectElement | null;
+    const sorted = [...allProjects].sort((a, b) => a.name.localeCompare(b.name));
+
+    if (filterSelect) {
+      filterSelect.innerHTML =
+        '<option value="">All Workspaces</option>' +
+        sorted.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
+      filterSelect.value = selectedFilterProject;
+    }
+    if (modalSelect) {
+      const currentVal = modalSelect.value;
+      modalSelect.innerHTML =
+        '<option value="">No Workspace</option>' +
+        sorted.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
+      modalSelect.value = currentVal;
+    }
   }
 
   document.getElementById('project-filter-select')?.addEventListener('change', (e) => {
@@ -139,25 +138,21 @@ import Base from '../layouts/Base.astro';
   });
 
   async function loadNotes() {
-    await loadProjects();
-    const gridEl = document.getElementById('notes-grid');
-    if (!gridEl) return;
-
     try {
-      const { data } = await supabase
-        .from('notes')
-        .select('*')
-        .order('updated_at', { ascending: false });
-
-      if (data && data.length > 0) {
-        for (const n of data) {
-          await cacheNote({ ...n, sync_status: 'synced' });
-        }
-      }
-    } catch (_) {}
-
-    localNotes = await getCachedNotes();
+      [allProjects, localNotes] = await Promise.all([getCachedProjects(), getCachedNotes()]);
+    } catch {
+      allProjects = [];
+      localNotes = [];
+    }
+    renderProjectSelectors();
     renderNotesGrid();
+
+    const synced = await syncWithCloud();
+    if (synced) {
+      [allProjects, localNotes] = await Promise.all([getCachedProjects(), getCachedNotes()]);
+      renderProjectSelectors();
+      renderNotesGrid();
+    }
   }
 
   function renderNotesGrid() {
@@ -165,7 +160,7 @@ import Base from '../layouts/Base.astro';
     if (!gridEl) return;
 
     const filtered = selectedFilterProject
-      ? localNotes.filter(n => n.project_id === selectedFilterProject)
+      ? localNotes.filter((n) => n.project_id === selectedFilterProject)
       : localNotes;
 
     if (!filtered || filtered.length === 0) {
@@ -180,15 +175,15 @@ import Base from '../layouts/Base.astro';
 
     gridEl.innerHTML = filtered.map((n, idx) => {
       const cardBg = noteColors[idx % noteColors.length];
-      const project = allProjects.find(p => p.id === n.project_id);
+      const project = allProjects.find((p) => p.id === n.project_id);
       return `
-      <div id="note-${n.id}" class="border-2 border-ink ${cardBg} rounded-2xl p-6 transition shadow-editorial-pop flex flex-col justify-between group">
+      <div id="note-${escapeHtml(n.id)}" class="border-2 border-ink ${cardBg} rounded-2xl p-6 transition shadow-editorial-pop flex flex-col justify-between group">
         <div>
           <div class="flex items-start justify-between gap-2 mb-2">
-            <h3 class="font-display font-black text-ink text-lg tracking-tight leading-snug">${n.title || 'Untitled Note'}</h3>
-            <div class="flex items-center gap-1.5">
+            <h3 class="font-display font-black text-ink text-lg tracking-tight leading-snug">${escapeHtml(n.title || 'Untitled Note')}</h3>
+            <div class="flex items-center gap-1.5 shrink-0">
               <button
-                data-edit-note="${n.id}"
+                data-edit-note="${escapeHtml(n.id)}"
                 title="Edit note"
                 class="edit-note-btn text-ink bg-canvas-pure hover:bg-white p-1.5 rounded-lg border border-ink transition shadow-editorial-pop-sm"
               >
@@ -206,7 +201,7 @@ import Base from '../layouts/Base.astro';
                 </svg>
               </button>
               <button
-                data-delete-note="${n.id}"
+                data-delete-note="${escapeHtml(n.id)}"
                 title="Delete note"
                 class="delete-note-btn text-white bg-signature-coral hover:bg-signature-coral-dark p-1.5 rounded-lg border border-ink transition shadow-editorial-pop-sm"
               >
@@ -216,8 +211,8 @@ import Base from '../layouts/Base.astro';
               </button>
             </div>
           </div>
-          ${project ? `<div class="mb-3"><span class="inline-block px-2.5 py-0.5 rounded-full bg-canvas-pure border border-ink text-[10px] font-mono font-black uppercase text-ink shadow-editorial-pop-sm">📁 ${project.name}</span></div>` : ''}
-          <p class="text-ink text-sm leading-relaxed whitespace-pre-wrap line-clamp-6 font-medium">${n.body}</p>
+          ${project ? `<div class="mb-3"><span class="inline-block px-2.5 py-0.5 rounded-full bg-canvas-pure border border-ink text-[10px] font-mono font-black uppercase text-ink shadow-editorial-pop-sm">📁 ${escapeHtml(project.name)}</span></div>` : ''}
+          <p class="text-ink text-sm leading-relaxed whitespace-pre-wrap line-clamp-6 font-medium">${escapeHtml(n.body)}</p>
         </div>
         <div class="mt-5 pt-3 border-t-2 border-ink/15 text-[11px] text-ink/80 flex items-center justify-between font-mono font-bold">
           <span>${new Date(n.updated_at).toLocaleDateString()}</span>
@@ -227,8 +222,7 @@ import Base from '../layouts/Base.astro';
     `;
     }).join('');
 
-    // Attach click listeners to copy
-    gridEl.querySelectorAll('.copy-note-btn').forEach(btn => {
+    gridEl.querySelectorAll('.copy-note-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const text = decodeURIComponent((e.currentTarget as HTMLElement).getAttribute('data-copy-note') || '');
         navigator.clipboard.writeText(text);
@@ -240,12 +234,11 @@ import Base from '../layouts/Base.astro';
       });
     });
 
-    // Edit note listener
-    gridEl.querySelectorAll('.edit-note-btn').forEach(btn => {
+    gridEl.querySelectorAll('.edit-note-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const id = (e.currentTarget as HTMLElement).getAttribute('data-edit-note');
         if (!id) return;
-        const note = localNotes.find(item => item.id === id);
+        const note = localNotes.find((item) => item.id === id);
         if (!note) return;
 
         (document.getElementById('modal-heading') as HTMLElement).textContent = 'Edit Note';
@@ -258,8 +251,7 @@ import Base from '../layouts/Base.astro';
       });
     });
 
-    // Delete note trigger custom dialog
-    gridEl.querySelectorAll('.delete-note-btn').forEach(btn => {
+    gridEl.querySelectorAll('.delete-note-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const id = (e.currentTarget as HTMLElement).getAttribute('data-delete-note');
         if (!id) return;
@@ -269,7 +261,6 @@ import Base from '../layouts/Base.astro';
     });
   }
 
-  // Custom Confirmation Dialog Actions
   document.getElementById('confirm-cancel-btn')?.addEventListener('click', () => {
     pendingDeleteId = null;
     document.getElementById('confirm-dialog')?.classList.add('hidden');
@@ -281,11 +272,9 @@ import Base from '../layouts/Base.astro';
     pendingDeleteId = null;
     document.getElementById('confirm-dialog')?.classList.add('hidden');
 
-    try {
-      await supabase.from('notes').delete().eq('id', id);
-    } catch (_) {}
-    await deleteCachedNote(id);
-    loadNotes();
+    await deleteNoteLocalFirst(id);
+    localNotes = localNotes.filter((n) => n.id !== id);
+    renderNotesGrid();
   });
 
   const modal = document.getElementById('new-note-modal');
@@ -309,41 +298,31 @@ import Base from '../layouts/Base.astro';
   document.getElementById('save-modal-btn')?.addEventListener('click', async () => {
     const editId = (document.getElementById('editing-note-id') as HTMLInputElement).value.trim();
     const title = (document.getElementById('modal-title') as HTMLInputElement).value.trim();
-    const projectId = (document.getElementById('modal-project-id') as HTMLSelectElement).value.trim() || undefined;
+    const projectId = (document.getElementById('modal-project-id') as HTMLSelectElement).value.trim() || null;
     const body = (document.getElementById('modal-body') as HTMLTextAreaElement).value.trim();
     if (!title && !body) return;
 
-    const { data: { session } } = await supabase.auth.getSession();
-    const currentUserId = session?.user?.id || null;
-
     const noteId = editId || crypto.randomUUID();
-    const noteData: CachedNote = {
+    const saved = await saveNoteLocalFirst({
       id: noteId,
-      user_id: currentUserId,
       project_id: projectId,
       title: title || 'Untitled Note',
       body,
       updated_at: new Date().toISOString(),
-      sync_status: 'synced',
-    };
+    });
 
-    await cacheNote(noteData);
-    try {
-      await supabase.from('notes').upsert({
-        id: noteData.id,
-        user_id: currentUserId,
-        project_id: projectId || null,
-        title: noteData.title,
-        body: noteData.body,
-        updated_at: noteData.updated_at,
-      });
-    } catch (_) {}
+    const idx = localNotes.findIndex((n) => n.id === noteId);
+    if (idx >= 0) {
+      localNotes[idx] = saved;
+    } else {
+      localNotes.unshift(saved);
+    }
 
     modal?.classList.add('hidden');
     (document.getElementById('editing-note-id') as HTMLInputElement).value = '';
     (document.getElementById('modal-title') as HTMLInputElement).value = '';
     (document.getElementById('modal-body') as HTMLTextAreaElement).value = '';
-    loadNotes();
+    renderNotesGrid();
   });
 
   loadNotes();

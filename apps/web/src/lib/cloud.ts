@@ -1,0 +1,295 @@
+/**
+ * cloud.ts — Local-first synchronization client backed by Cloudflare Workers KV (`/api/*`).
+ *
+ * Guarantees:
+ * - Reads always resolve locally from IndexedDB immediately; remote sync runs with bounded timeout.
+ * - Writes commit to IndexedDB first so the UI never freezes when offline or running static preview.
+ * - Uses an optional personal Sync Key (`localStorage['vpad_sync_token']`) to isolate KV namespaces.
+ */
+import {
+  cacheNote,
+  cacheProject,
+  cacheProjects,
+  cacheTranscriptions,
+  clearCachedTranscriptions,
+  deleteCachedNote,
+  deleteCachedProject,
+  deleteCachedTranscription,
+  getCachedNotes,
+  getCachedProjects,
+  getCachedTranscriptions,
+  type CachedNote,
+  type CachedProject,
+  type CachedTranscription,
+} from './idb';
+
+const TOKEN_STORAGE_KEY = 'vpad_sync_token';
+const DELETED_IDS_KEY = 'vpad_pending_deletes';
+
+export function getSyncToken(): string {
+  if (typeof window === 'undefined') return '';
+  return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+}
+
+export function setSyncToken(token: string): void {
+  if (typeof window === 'undefined') return;
+  const clean = token.trim();
+  if (clean) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, clean);
+  } else {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+export function escapeHtml(str: string): string {
+  return String(str)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function getPendingDeletes(): string[] {
+  try {
+    const raw = localStorage.getItem(DELETED_IDS_KEY);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function addPendingDelete(id: string): void {
+  try {
+    const current = new Set(getPendingDeletes());
+    current.add(id);
+    localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(Array.from(current)));
+  } catch {}
+}
+
+function clearPendingDeletes(ids: string[]): void {
+  try {
+    const rm = new Set(ids);
+    const remaining = getPendingDeletes().filter((id) => !rm.has(id));
+    localStorage.setItem(DELETED_IDS_KEY, JSON.stringify(remaining));
+  } catch {}
+}
+
+async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutMs = 3500): Promise<T | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const token = getSyncToken();
+  const headers: Record<string, string> = {
+    ...(init.headers as Record<string, string> | undefined),
+  };
+  if (init.body && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (token) {
+    headers['X-Vpad-Token'] = token;
+  }
+
+  try {
+    const res = await fetch(path, { ...init, headers, signal: controller.signal });
+    if (!res.ok) return null;
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface SyncStatusInfo {
+  available: boolean;
+  backend: 'cloudflare-kv' | 'local-only';
+}
+
+export async function checkCloudHealth(): Promise<SyncStatusInfo> {
+  const res = await apiFetch<{ ok?: boolean; backend?: string }>('/api/health', {}, 2000);
+  if (res?.ok && res.backend === 'cloudflare-kv') {
+    return { available: true, backend: 'cloudflare-kv' };
+  }
+  return { available: false, backend: 'local-only' };
+}
+
+/**
+ * Bi-directional reconciliation with Cloudflare KV (`/api/sync`).
+ * Pushes any locally pending records/deletions and pulls remote state into IndexedDB.
+ */
+export async function syncWithCloud(): Promise<boolean> {
+  const [localTrans, localNotes, localProjects] = await Promise.all([
+    getCachedTranscriptions(200),
+    getCachedNotes(),
+    getCachedProjects(),
+  ]);
+  const pendingTrans = localTrans.filter((t) => t.sync_status === 'pending');
+  const pendingNotes = localNotes.filter((n) => n.sync_status === 'pending');
+  const pendingProjects = localProjects.filter((p) => p.sync_status === 'pending');
+  const pendingDeletes = getPendingDeletes();
+
+  const hasPending =
+    pendingTrans.length > 0 ||
+    pendingNotes.length > 0 ||
+    pendingProjects.length > 0 ||
+    pendingDeletes.length > 0;
+
+  const remote = await apiFetch<{
+    transcriptions?: CachedTranscription[];
+    notes?: CachedNote[];
+    projects?: CachedProject[];
+    deleted_ids?: string[];
+  }>(
+    '/api/sync',
+    hasPending
+      ? {
+          method: 'POST',
+          body: JSON.stringify({
+            transcriptions: pendingTrans,
+            notes: pendingNotes,
+            projects: pendingProjects,
+            delete_ids: pendingDeletes,
+          }),
+        }
+      : { method: 'GET' }
+  );
+
+  if (!remote) return false;
+
+  if (pendingDeletes.length > 0) {
+    clearPendingDeletes(pendingDeletes);
+  }
+
+  const remoteDeleted = new Set(remote.deleted_ids || []);
+  for (const id of remoteDeleted) {
+    await deleteCachedTranscription(id);
+    await deleteCachedNote(id);
+    await deleteCachedProject(id);
+  }
+
+  if (Array.isArray(remote.transcriptions) && remote.transcriptions.length > 0) {
+    await cacheTranscriptions(
+      remote.transcriptions.map((t) => ({ ...t, sync_status: 'synced' as const }))
+    );
+  }
+  if (Array.isArray(remote.notes) && remote.notes.length > 0) {
+    for (const n of remote.notes) {
+      await cacheNote({ ...n, sync_status: 'synced' });
+    }
+  }
+  if (Array.isArray(remote.projects) && remote.projects.length > 0) {
+    await cacheProjects(
+      remote.projects.map((p) => ({ ...p, sync_status: 'synced' as const }))
+    );
+  }
+
+  return true;
+}
+
+export async function saveNoteLocalFirst(note: Omit<CachedNote, 'sync_status'>): Promise<CachedNote> {
+  const pendingNote: CachedNote = { ...note, sync_status: 'pending' };
+  await cacheNote(pendingNote);
+
+  // Fire-and-sync cleanly in background/bounded call
+  void apiFetch('/api/notes', {
+    method: 'POST',
+    body: JSON.stringify(note),
+  }).then(async (res) => {
+    if (res) {
+      await cacheNote({ ...note, sync_status: 'synced' });
+    }
+  });
+
+  return pendingNote;
+}
+
+export async function deleteNoteLocalFirst(id: string): Promise<void> {
+  await deleteCachedNote(id);
+  addPendingDelete(id);
+  void apiFetch(`/api/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }).then((res) => {
+    if (res) clearPendingDeletes([id]);
+  });
+}
+
+export async function saveProjectLocalFirst(name: string): Promise<CachedProject> {
+  const project: CachedProject = {
+    id: crypto.randomUUID(),
+    name: name.trim(),
+    created_at: new Date().toISOString(),
+    sync_status: 'pending',
+  };
+  await cacheProject(project);
+
+  void apiFetch('/api/projects', {
+    method: 'POST',
+    body: JSON.stringify(project),
+  }).then(async (res) => {
+    if (res) {
+      await cacheProject({ ...project, sync_status: 'synced' });
+    }
+  });
+
+  return project;
+}
+
+export async function deleteProjectLocalFirst(id: string): Promise<void> {
+  await deleteCachedProject(id);
+  addPendingDelete(id);
+
+  // Unlink project_id in local notes and transcriptions
+  const notes = await getCachedNotes();
+  for (const n of notes) {
+    if (n.project_id === id) {
+      await cacheNote({ ...n, project_id: null });
+    }
+  }
+  const trans = await getCachedTranscriptions(200);
+  const affected = trans.filter((t) => t.project_id === id).map((t) => ({ ...t, project_id: null }));
+  if (affected.length > 0) {
+    await cacheTranscriptions(affected);
+  }
+
+  void apiFetch(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }).then((res) => {
+    if (res) clearPendingDeletes([id]);
+  });
+}
+
+export async function assignTranscriptionProjectLocalFirst(
+  transcriptId: string,
+  projectId: string | null
+): Promise<void> {
+  const all = await getCachedTranscriptions(200);
+  const item = all.find((t) => t.id === transcriptId);
+  if (item) {
+    await cacheTranscriptions([{ ...item, project_id: projectId, sync_status: 'pending' }]);
+  }
+  void apiFetch(`/api/transcriptions/${encodeURIComponent(transcriptId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ project_id: projectId }),
+  }).then(async (res) => {
+    if (res && item) {
+      await cacheTranscriptions([{ ...item, project_id: projectId, sync_status: 'synced' }]);
+    }
+  });
+}
+
+export async function deleteTranscriptionLocalFirst(id: string): Promise<void> {
+  await deleteCachedTranscription(id);
+  addPendingDelete(id);
+  void apiFetch(`/api/transcriptions/${encodeURIComponent(id)}`, { method: 'DELETE' }).then((res) => {
+    if (res) clearPendingDeletes([id]);
+  });
+}
+
+export async function clearAllTranscriptionsLocalFirst(): Promise<void> {
+  const items = await getCachedTranscriptions(500);
+  for (const item of items) {
+    addPendingDelete(item.id);
+  }
+  await clearCachedTranscriptions();
+  void apiFetch('/api/transcriptions', { method: 'DELETE' }).then((res) => {
+    if (res) clearPendingDeletes(items.map((i) => i.id));
+  });
+}

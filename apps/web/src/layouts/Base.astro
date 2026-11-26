@@ -20,7 +20,6 @@ const { title = 'Vpad', activeNav = 'dashboard' } = Astro.props;
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
 <body class="bg-canvas text-body min-h-screen font-sans flex flex-col selection:bg-signature-yellow selection:text-ink">
-  <!-- Retro Colorful Strip (from img & Deepgram header style) -->
   <div class="h-2 w-full bg-gradient-to-r from-signature-coral via-signature-yellow to-signature-cyan flex">
     <div class="w-1/4 bg-signature-coral"></div>
     <div class="w-1/4 bg-signature-yellow"></div>
@@ -28,80 +27,75 @@ const { title = 'Vpad', activeNav = 'dashboard' } = Astro.props;
     <div class="w-1/4 bg-signature-cyan"></div>
   </div>
 
-  <!-- Top Navigation Bar (64px, bold editorial borders) -->
   <header class="border-b-2 border-hairline bg-canvas sticky top-0 z-30 transition-colors">
-    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-8">
-        <!-- Brand Logo -->
-        <a href="/" class="flex items-center gap-2.5 text-ink font-semibold text-lg tracking-tight hover:opacity-90 transition">
-          <div class="w-9 h-9 rounded-lg bg-signature-coral border-2 border-ink flex items-center justify-center text-white shadow-editorial-pop-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-4 lg:gap-7 min-w-0">
+        <a href="/" class="flex items-center gap-2.5 text-ink font-semibold text-lg tracking-tight hover:opacity-90 transition shrink-0">
+          <div class="w-9 h-9 rounded-lg bg-signature-coral border-2 border-ink flex items-center justify-center text-white shadow-editorial-pop-sm shrink-0">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
               <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
               <line x1="12" y1="19" x2="12" y2="22"></line>
             </svg>
           </div>
-          <span class="font-display font-black text-2xl tracking-tighter text-ink">vpad</span>
-          <span class="hidden sm:inline-block text-[10px] uppercase font-mono font-bold tracking-widest text-ink px-2 py-0.5 bg-signature-yellow rounded border-2 border-ink shadow-editorial-pop-sm">Local-First</span>
+          <span class="font-display font-black text-2xl tracking-tighter text-ink whitespace-nowrap">vpad</span>
+          <span class="hidden lg:inline-block text-[10px] uppercase font-mono font-bold tracking-widest text-ink px-2 py-0.5 bg-signature-yellow rounded border-2 border-ink shadow-editorial-pop-sm whitespace-nowrap shrink-0">Local-First</span>
         </a>
 
-        <!-- Desktop Menu -->
-        <nav class="hidden md:flex items-center gap-1.5 text-sm font-semibold">
+        <nav class="hidden md:flex items-center gap-1.5 text-sm font-semibold shrink-0">
           <a
             href="/"
-            class={`px-3.5 py-1.5 rounded-lg border-2 transition ${activeNav === 'dashboard' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
+            class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition ${activeNav === 'dashboard' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
           >
             Dashboard
           </a>
           <a
             href="/history"
-            class={`px-3.5 py-1.5 rounded-lg border-2 transition ${activeNav === 'history' ? 'text-ink bg-signature-peach border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
+            class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition ${activeNav === 'history' ? 'text-ink bg-signature-peach border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
           >
             History
           </a>
           <a
             href="/notes"
-            class={`px-3.5 py-1.5 rounded-lg border-2 transition ${activeNav === 'notes' ? 'text-ink bg-signature-mint border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
+            class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition ${activeNav === 'notes' ? 'text-ink bg-signature-mint border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
           >
             Notes
           </a>
           <a
             href="/projects"
-            class={`px-3.5 py-1.5 rounded-lg border-2 transition ${activeNav === 'projects' ? 'text-ink bg-signature-lilac border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
+            class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition ${activeNav === 'projects' ? 'text-ink bg-signature-lilac border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
           >
             Projects
           </a>
         </nav>
       </div>
 
-      <!-- Right cluster -->
-      <div class="flex items-center gap-2 sm:gap-3 text-sm">
+      <div class="flex items-center gap-2.5 text-sm shrink-0">
         <a
           href="/settings"
-          class={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold border-2 border-ink hover:bg-signature-cream transition bg-canvas-pure text-ink shadow-editorial-pop-sm flex items-center gap-1.5`}
+          class={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold border-2 border-ink hover:bg-signature-cream transition bg-canvas-pure text-ink shadow-editorial-pop-sm flex items-center gap-1.5 whitespace-nowrap shrink-0 ${activeNav === 'settings' ? 'bg-signature-yellow' : ''}`}
         >
-          <svg class="w-3.5 h-3.5 text-ink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-3.5 h-3.5 text-ink shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
           </svg>
           <span class="hidden sm:inline">Settings</span>
         </a>
 
-        <div id="auth-nav-slot">
+        <div id="auth-nav-slot" class="shrink-0">
           <a
             href="/auth/login"
-            class="px-3 sm:px-4 py-1.5 rounded-lg bg-ink hover:bg-black text-white font-bold text-xs border-2 border-ink shadow-editorial-pop-sm transition inline-block"
+            class="px-3 sm:px-3.5 py-1.5 rounded-lg bg-ink hover:bg-black text-white font-bold text-xs border-2 border-ink shadow-editorial-pop-sm transition inline-block whitespace-nowrap shrink-0"
           >
-            Sign In
+            Sync Setup
           </a>
         </div>
 
-        <!-- Mobile Menu Toggle Button -->
         <button
           id="mobile-menu-btn"
           type="button"
           aria-label="Toggle navigation menu"
-          class="md:hidden p-1.5 rounded-lg border-2 border-ink bg-signature-yellow text-ink shadow-editorial-pop-sm transition"
+          class="md:hidden p-1.5 rounded-lg border-2 border-ink bg-signature-yellow text-ink shadow-editorial-pop-sm transition shrink-0"
         >
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"></path>
@@ -110,47 +104,24 @@ const { title = 'Vpad', activeNav = 'dashboard' } = Astro.props;
       </div>
     </div>
 
-    <!-- Mobile Navigation Drawer -->
     <div id="mobile-menu" class="hidden md:hidden border-t-2 border-ink bg-canvas px-6 py-4 space-y-2">
-      <a
-        href="/"
-        class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'dashboard' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
-      >
-        Dashboard
-      </a>
-      <a
-        href="/history"
-        class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'history' ? 'text-ink bg-signature-peach border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
-      >
-        History
-      </a>
-      <a
-        href="/notes"
-        class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'notes' ? 'text-ink bg-signature-mint border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
-      >
-        Notes
-      </a>
-      <a
-        href="/projects"
-        class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'projects' ? 'text-ink bg-signature-lilac border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
-      >
-        Projects
-      </a>
+      <a href="/" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'dashboard' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Dashboard</a>
+      <a href="/history" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'history' ? 'text-ink bg-signature-peach border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>History</a>
+      <a href="/notes" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'notes' ? 'text-ink bg-signature-mint border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Notes</a>
+      <a href="/projects" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'projects' ? 'text-ink bg-signature-lilac border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Projects</a>
     </div>
   </header>
 
-  <!-- Main Body Content -->
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
     <slot />
   </main>
 
-  <!-- Editorial Footer -->
   <footer class="border-t-2 border-hairline bg-surface-strong mt-auto py-10 text-xs text-muted">
     <div class="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <span class="font-black text-ink tracking-tight font-display text-base">vpad</span>
         <span class="text-hairline-strong font-bold">|</span>
-        <span class="text-ink font-medium">Local transcription → Instant text injection → Cloud backup</span>
+        <span class="text-ink font-medium">Local transcription → Instant text injection → Cloudflare KV sync</span>
       </div>
       <div class="flex items-center gap-4 text-ink font-semibold">
         <span class="flex items-center gap-1.5">
@@ -163,28 +134,22 @@ const { title = 'Vpad', activeNav = 'dashboard' } = Astro.props;
   </footer>
 
   <script>
-    import { supabase } from '../lib/supabase';
+    import { getSyncToken } from '../lib/cloud';
 
-    // Update nav auth state dynamically
-    async function updateAuthNav() {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        const slot = document.getElementById('auth-nav-slot');
-        if (!slot) return;
-        if (session && session.user) {
-          slot.innerHTML = `
-            <a href="/settings" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-soft border border-hairline hover:border-hairline-strong text-xs font-semibold text-ink transition">
-              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span class="max-w-[120px] truncate">${session.user.email?.split('@')[0]}</span>
-            </a>
-          `;
-        }
-      } catch (_) {}
+    function updateSyncNav() {
+      const token = getSyncToken();
+      const slot = document.getElementById('auth-nav-slot');
+      if (!slot || !token) return;
+      slot.innerHTML = `
+        <a href="/auth/login" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-signature-mint border-2 border-ink text-xs font-bold text-ink shadow-editorial-pop-sm whitespace-nowrap transition">
+          <span class="w-2 h-2 rounded-full bg-emerald-600 border border-ink"></span>
+          <span>KV Key Active</span>
+        </a>
+      `;
     }
 
-    updateAuthNav();
+    updateSyncNav();
 
-    // Toggle mobile drawer
     const mobileBtn = document.getElementById('mobile-menu-btn');
     const mobileMenu = document.getElementById('mobile-menu');
     mobileBtn?.addEventListener('click', () => {
@@ -195,7 +160,6 @@ const { title = 'Vpad', activeNav = 'dashboard' } = Astro.props;
       window.addEventListener('load', async () => {
         const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
         if (isDev) {
-          // In local development, purge stale service workers and old cache stores
           const regs = await navigator.serviceWorker.getRegistrations();
           for (const reg of regs) {
             await reg.unregister();
@@ -208,11 +172,7 @@ const { title = 'Vpad', activeNav = 'dashboard' } = Astro.props;
           }
           return;
         }
-
-        // In production PWA, register with auto-update
-        navigator.serviceWorker.register('/sw.js').then((reg) => {
-          reg.update();
-        }).catch(console.error);
+        navigator.serviceWorker.register('/sw.js').then((reg) => reg.update()).catch(() => {});
       });
     }
   </script>
