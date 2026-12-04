@@ -511,9 +511,13 @@ import Base from '../layouts/Base.astro';
         : MediaRecorder.isTypeSupported('audio/webm')
           ? 'audio/webm'
           : '';
-      mediaRecorder = preferredMime
-        ? new MediaRecorder(recordStream, { mimeType: preferredMime, audioBitsPerSecond: 24000 })
-        : new MediaRecorder(recordStream, { audioBitsPerSecond: 24000 });
+      try {
+        mediaRecorder = preferredMime
+          ? new MediaRecorder(recordStream, { mimeType: preferredMime, audioBitsPerSecond: 24000 })
+          : new MediaRecorder(recordStream, { audioBitsPerSecond: 24000 });
+      } catch {
+        mediaRecorder = new MediaRecorder(recordStream);
+      }
 
       recordChunks = [];
       recordStartMs = Date.now();
@@ -547,8 +551,26 @@ import Base from '../layouts/Base.astro';
           btn.innerHTML = `<span>■ Stop (${formatDuration(sec)})</span>`;
         }, 500);
       }
-    } catch {
-      setAudioError('Microphone access was denied or unavailable.');
+    } catch (err) {
+      if (recordStream) {
+        recordStream.getTracks().forEach((t) => t.stop());
+        recordStream = null;
+      }
+      const name = err instanceof Error ? err.name : 'UnknownError';
+      const msg = err instanceof Error ? err.message : String(err);
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setAudioError(
+          `Microphone permission blocked (${name}). Click the site icon in your browser address bar → allow Microphone, then try again.`
+        );
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setAudioError(`No microphone device found (${name}). Check your input device settings.`);
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        setAudioError(
+          `Microphone is busy or could not be opened (${name}). Close other apps using the mic and retry.`
+        );
+      } else {
+        setAudioError(`Could not start recording (${name}: ${msg}).`);
+      }
     }
   });
 
