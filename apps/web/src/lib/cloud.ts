@@ -7,17 +7,22 @@
  * - Uses an optional personal Sync Key (`localStorage['vpad_sync_token']`) to isolate KV namespaces.
  */
 import {
+  cacheAudioBlob,
   cacheNote,
   cacheProject,
   cacheProjects,
   cacheTranscriptions,
   clearCachedTranscriptions,
+  deleteCachedAudioBlob,
   deleteCachedNote,
   deleteCachedProject,
   deleteCachedTranscription,
+  getCachedAudioBlob,
   getCachedNotes,
   getCachedProjects,
   getCachedTranscriptions,
+  getPendingAudioBlobs,
+  type CachedAudioBlob,
   type CachedNote,
   type CachedProject,
   type CachedTranscription,
@@ -185,7 +190,104 @@ export async function syncWithCloud(): Promise<boolean> {
     );
   }
 
+  // Push any pending local audio blobs
+  const pendingAudio = await getPendingAudioBlobs();
+  for (const entry of pendingAudio) {
+    const ok = await uploadAudioBlob(entry);
+    if (ok) {
+      await cacheAudioBlob({ ...entry, sync_status: 'synced' });
+    }
+  }
+
   return true;
+}
+
+async function uploadAudioBlob(entry: CachedAudioBlob): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  const headers: Record<string, string> = {
+    'Content-Type': entry.mime || 'audio/webm',
+  };
+  const token = getSyncToken();
+  if (token) headers['X-Vpad-Token'] = token;
+
+  try {
+    const res = await fetch(`/api/audio/${encodeURIComponent(entry.id)}`, {
+      method: 'PUT',
+      headers,
+      body: entry.blob,
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function saveAudioLocalFirst(
+  id: string,
+  blob: Blob,
+  mime: string,
+  durationS: number
+): Promise<CachedAudioBlob> {
+  const entry: CachedAudioBlob = {
+    id,
+    blob,
+    mime: mime || blob.type || 'audio/webm',
+    duration_s: durationS,
+    size_bytes: blob.size,
+    sync_status: 'pending',
+  };
+  await cacheAudioBlob(entry);
+
+  void uploadAudioBlob(entry).then(async (ok) => {
+    if (ok) {
+      await cacheAudioBlob({ ...entry, sync_status: 'synced' });
+    }
+  });
+
+  return entry;
+}
+
+export async function loadAudioBlob(id: string): Promise<Blob | null> {
+  const cached = await getCachedAudioBlob(id);
+  if (cached?.blob) return cached.blob;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  const headers: Record<string, string> = {};
+  const token = getSyncToken();
+  if (token) headers['X-Vpad-Token'] = token;
+
+  try {
+    const res = await fetch(`/api/audio/${encodeURIComponent(id)}`, {
+      headers,
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const mime = res.headers.get('Content-Type') || blob.type || 'audio/webm';
+    await cacheAudioBlob({
+      id,
+      blob,
+      mime,
+      duration_s: 0,
+      size_bytes: blob.size,
+      sync_status: 'synced',
+    });
+    return blob;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function deleteAudioLocalFirst(id: string): Promise<void> {
+  await deleteCachedAudioBlob(id);
+  void apiFetch(`/api/audio/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export async function saveNoteLocalFirst(note: Omit<CachedNote, 'sync_status'>): Promise<CachedNote> {
@@ -205,8 +307,11 @@ export async function saveNoteLocalFirst(note: Omit<CachedNote, 'sync_status'>):
   return pendingNote;
 }
 
-export async function deleteNoteLocalFirst(id: string): Promise<void> {
+export async function deleteNoteLocalFirst(id: string, audioId?: string | null): Promise<void> {
   await deleteCachedNote(id);
+  if (audioId) {
+    await deleteCachedAudioBlob(audioId);
+  }
   addPendingDelete(id);
   void apiFetch(`/api/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }).then((res) => {
     if (res) clearPendingDeletes([id]);

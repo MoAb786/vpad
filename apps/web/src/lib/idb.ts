@@ -20,7 +20,20 @@ export interface CachedNote {
   title: string;
   body: string;
   project_id?: string | null;
+  audio_id?: string | null;
+  audio_mime?: string | null;
+  audio_duration_s?: number | null;
+  audio_size_bytes?: number | null;
   updated_at: string;
+  sync_status: 'synced' | 'pending';
+}
+
+export interface CachedAudioBlob {
+  id: string;
+  blob: Blob;
+  mime: string;
+  duration_s: number;
+  size_bytes: number;
   sync_status: 'synced' | 'pending';
 }
 
@@ -38,7 +51,7 @@ export async function getDB(): Promise<IDBPDatabase> {
     throw new Error('IndexedDB is only accessible in browser environments');
   }
   if (_db) return _db;
-  _db = await openDB('vpad', 2, {
+  _db = await openDB('vpad', 3, {
     upgrade(db) {
       if (!db.objectStoreNames.contains('transcriptions')) {
         const ts = db.createObjectStore('transcriptions', { keyPath: 'id' });
@@ -51,6 +64,9 @@ export async function getDB(): Promise<IDBPDatabase> {
       if (!db.objectStoreNames.contains('projects')) {
         const ps = db.createObjectStore('projects', { keyPath: 'id' });
         ps.createIndex('created_at', 'created_at');
+      }
+      if (!db.objectStoreNames.contains('audio_blobs')) {
+        db.createObjectStore('audio_blobs', { keyPath: 'id' });
       }
     },
   });
@@ -121,9 +137,31 @@ export async function clearCachedTranscriptions(): Promise<void> {
   await db.clear('transcriptions');
 }
 
+export async function cacheAudioBlob(entry: CachedAudioBlob): Promise<void> {
+  const db = await getDB();
+  await db.put('audio_blobs', entry);
+}
+
+export async function getCachedAudioBlob(id: string): Promise<CachedAudioBlob | undefined> {
+  const db = await getDB();
+  return (await db.get('audio_blobs', id)) as CachedAudioBlob | undefined;
+}
+
+export async function deleteCachedAudioBlob(id: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('audio_blobs', id);
+}
+
+export async function getPendingAudioBlobs(): Promise<CachedAudioBlob[]> {
+  const db = await getDB();
+  const all = (await db.getAll('audio_blobs')) as CachedAudioBlob[];
+  return all.filter((a) => a.sync_status === 'pending');
+}
+
 export async function clearAllCaches(): Promise<void> {
   const db = await getDB();
   await db.clear('transcriptions');
   await db.clear('notes');
   await db.clear('projects');
+  await db.clear('audio_blobs');
 }

@@ -52,10 +52,46 @@ import Base from '../layouts/Base.astro';
     </div>
     <textarea
       id="modal-body"
-      rows="5"
-      placeholder="Write or dictate note content here..."
+      rows="4"
+      placeholder="Write or dictate note content here (optional if adding audio)..."
       class="w-full bg-canvas-pure border-2 border-ink rounded-xl px-4 py-3.5 text-sm text-ink mb-4 focus:outline-none focus:bg-white transition leading-relaxed"
     ></textarea>
+
+    <!-- Audio Attachment (Record or Upload) -->
+    <div class="mb-5 p-4 bg-canvas-pure border-2 border-ink rounded-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <span class="text-xs font-mono font-black uppercase tracking-wider text-ink">🎙️ Voice / Audio (Optional)</span>
+        <span id="modal-audio-meta" class="text-[11px] font-mono font-bold text-muted"></span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button
+          id="record-audio-btn"
+          type="button"
+          class="px-3.5 py-2 bg-signature-coral hover:bg-signature-coral-dark text-white text-xs font-bold rounded-xl border-2 border-ink shadow-editorial-pop-sm transition flex items-center gap-1.5"
+        >
+          <span>● Record Audio</span>
+        </button>
+        <label
+          for="upload-audio-input"
+          class="px-3.5 py-2 bg-signature-yellow hover:brightness-95 text-ink text-xs font-bold rounded-xl border-2 border-ink shadow-editorial-pop-sm transition cursor-pointer flex items-center gap-1.5"
+        >
+          <span>📁 Upload Audio</span>
+        </label>
+        <input id="upload-audio-input" type="file" accept="audio/*" class="hidden" />
+        <button
+          id="remove-audio-btn"
+          type="button"
+          class="hidden px-3 py-2 bg-canvas-pure hover:bg-surface-soft text-ink text-xs font-bold rounded-xl border-2 border-ink shadow-editorial-pop-sm transition"
+        >
+          ✕ Remove Audio
+        </button>
+      </div>
+      <p id="modal-audio-error" class="hidden text-xs font-bold text-signature-coral mt-2"></p>
+      <div id="modal-audio-preview-wrap" class="hidden mt-3">
+        <audio id="modal-audio-player" controls class="w-full h-9"></audio>
+      </div>
+    </div>
+
     <div class="flex justify-end gap-3">
       <button
         id="cancel-btn"
@@ -103,6 +139,9 @@ import Base from '../layouts/Base.astro';
     syncWithCloud,
     saveNoteLocalFirst,
     deleteNoteLocalFirst,
+    saveAudioLocalFirst,
+    loadAudioBlob,
+    deleteAudioLocalFirst,
     escapeHtml,
   } from '../lib/cloud';
 
@@ -111,6 +150,112 @@ import Base from '../layouts/Base.astro';
   let selectedFilterProject = '';
   const noteColors = ['bg-signature-cream', 'bg-signature-peach', 'bg-signature-mint', 'bg-signature-yellow', 'bg-signature-lilac'];
   let pendingDeleteId: string | null = null;
+
+  // Audio modal state
+  let activeAudioId: string | null = null;
+  let originalAudioId: string | null = null;
+  let pendingAudioBlob: Blob | null = null;
+  let pendingAudioMime = 'audio/webm';
+  let pendingAudioDuration = 0;
+  let pendingAudioSize = 0;
+  let previewObjectUrl: string | null = null;
+
+  let mediaRecorder: MediaRecorder | null = null;
+  let recordStream: MediaStream | null = null;
+  let recordChunks: BlobPart[] = [];
+  let recordTimer: ReturnType<typeof setInterval> | null = null;
+  let recordStartMs = 0;
+
+  function formatBytes(bytes?: number | null): string {
+    if (!bytes || bytes <= 0) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function formatDuration(sec?: number | null): string {
+    if (!sec || sec <= 0) return '';
+    const m = Math.floor(sec / 60);
+    const s = Math.round(sec % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  function setAudioError(msg: string) {
+    const el = document.getElementById('modal-audio-error');
+    if (!el) return;
+    if (msg) {
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    } else {
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+  }
+
+  function clearAudioPreview() {
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = null;
+    }
+    const player = document.getElementById('modal-audio-player') as HTMLAudioElement | null;
+    if (player) {
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
+    }
+    document.getElementById('modal-audio-preview-wrap')?.classList.add('hidden');
+    document.getElementById('remove-audio-btn')?.classList.add('hidden');
+    const meta = document.getElementById('modal-audio-meta');
+    if (meta) meta.textContent = '';
+  }
+
+  function showAudioPreview(blob: Blob, durationS: number, sizeBytes: number) {
+    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = URL.createObjectURL(blob);
+    const player = document.getElementById('modal-audio-player') as HTMLAudioElement | null;
+    if (player) {
+      player.src = previewObjectUrl;
+    }
+    document.getElementById('modal-audio-preview-wrap')?.classList.remove('hidden');
+    document.getElementById('remove-audio-btn')?.classList.remove('hidden');
+    const meta = document.getElementById('modal-audio-meta');
+    if (meta) {
+      const parts = [formatDuration(durationS), formatBytes(sizeBytes)].filter(Boolean);
+      meta.textContent = parts.join(' · ');
+    }
+  }
+
+  function stopRecordingIfActive() {
+    if (recordTimer) {
+      clearInterval(recordTimer);
+      recordTimer = null;
+    }
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+    if (recordStream) {
+      recordStream.getTracks().forEach((t) => t.stop());
+      recordStream = null;
+    }
+    const btn = document.getElementById('record-audio-btn');
+    if (btn) {
+      btn.innerHTML = '<span>● Record Audio</span>';
+      btn.classList.remove('bg-ink');
+      btn.classList.add('bg-signature-coral');
+    }
+  }
+
+  function resetModalAudio() {
+    stopRecordingIfActive();
+    activeAudioId = null;
+    originalAudioId = null;
+    pendingAudioBlob = null;
+    pendingAudioMime = 'audio/webm';
+    pendingAudioDuration = 0;
+    pendingAudioSize = 0;
+    setAudioError('');
+    clearAudioPreview();
+  }
 
   function renderProjectSelectors() {
     const filterSelect = document.getElementById('project-filter-select') as HTMLSelectElement | null;
@@ -212,11 +357,25 @@ import Base from '../layouts/Base.astro';
             </div>
           </div>
           ${project ? `<div class="mb-3"><span class="inline-block px-2.5 py-0.5 rounded-full bg-canvas-pure border border-ink text-[10px] font-mono font-black uppercase text-ink shadow-editorial-pop-sm">📁 ${escapeHtml(project.name)}</span></div>` : ''}
-          <p class="text-ink text-sm leading-relaxed whitespace-pre-wrap line-clamp-6 font-medium">${escapeHtml(n.body)}</p>
+          ${n.body ? `<p class="text-ink text-sm leading-relaxed whitespace-pre-wrap line-clamp-6 font-medium">${escapeHtml(n.body)}</p>` : ''}
+          ${
+            n.audio_id
+              ? `<div class="mt-3 p-2.5 bg-canvas-pure/90 border border-ink rounded-xl" data-audio-card="${escapeHtml(n.audio_id)}">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-mono font-bold text-ink">🎙️ Audio ${[formatDuration(n.audio_duration_s), formatBytes(n.audio_size_bytes)].filter(Boolean).join(' · ')}</span>
+                    <button
+                      type="button"
+                      data-play-audio="${escapeHtml(n.audio_id)}"
+                      class="play-audio-btn px-2.5 py-1 bg-signature-yellow hover:brightness-95 text-ink text-[11px] font-bold rounded-lg border border-ink shadow-editorial-pop-sm"
+                    >▶ Play</button>
+                  </div>
+                </div>`
+              : ''
+          }
         </div>
         <div class="mt-5 pt-3 border-t-2 border-ink/15 text-[11px] text-ink/80 flex items-center justify-between font-mono font-bold">
           <span>${new Date(n.updated_at).toLocaleDateString()}</span>
-          <span>${n.body.length} chars</span>
+          <span>${n.body ? `${n.body.length} chars` : n.audio_id ? 'Voice Note' : 'Empty'}</span>
         </div>
       </div>
     `;
@@ -234,18 +393,51 @@ import Base from '../layouts/Base.astro';
       });
     });
 
+    gridEl.querySelectorAll('.play-audio-btn').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        const button = e.currentTarget as HTMLButtonElement;
+        const audioId = button.getAttribute('data-play-audio');
+        if (!audioId) return;
+        const card = button.closest('[data-audio-card]');
+        if (!card) return;
+
+        button.disabled = true;
+        button.textContent = 'Loading…';
+        const blob = await loadAudioBlob(audioId);
+        if (!blob) {
+          button.disabled = false;
+          button.textContent = 'Unavailable';
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        card.innerHTML = `<audio controls autoplay class="w-full h-8" src="${url}"></audio>`;
+      });
+    });
+
     gridEl.querySelectorAll('.edit-note-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', async (e) => {
         const id = (e.currentTarget as HTMLElement).getAttribute('data-edit-note');
         if (!id) return;
         const note = localNotes.find((item) => item.id === id);
         if (!note) return;
 
+        resetModalAudio();
         (document.getElementById('modal-heading') as HTMLElement).textContent = 'Edit Note';
         (document.getElementById('editing-note-id') as HTMLInputElement).value = note.id;
         (document.getElementById('modal-title') as HTMLInputElement).value = note.title || '';
         (document.getElementById('modal-project-id') as HTMLSelectElement).value = note.project_id || '';
-        (document.getElementById('modal-body') as HTMLTextAreaElement).value = note.body;
+        (document.getElementById('modal-body') as HTMLTextAreaElement).value = note.body || '';
+        if (note.audio_id) {
+          activeAudioId = note.audio_id;
+          originalAudioId = note.audio_id;
+          pendingAudioMime = note.audio_mime || 'audio/webm';
+          pendingAudioDuration = note.audio_duration_s || 0;
+          pendingAudioSize = note.audio_size_bytes || 0;
+          const blob = await loadAudioBlob(note.audio_id);
+          if (blob) {
+            showAudioPreview(blob, pendingAudioDuration, pendingAudioSize || blob.size);
+          }
+        }
         modal?.classList.remove('hidden');
         (document.getElementById('modal-body') as HTMLTextAreaElement)?.focus();
       });
@@ -272,13 +464,15 @@ import Base from '../layouts/Base.astro';
     pendingDeleteId = null;
     document.getElementById('confirm-dialog')?.classList.add('hidden');
 
-    await deleteNoteLocalFirst(id);
+    const target = localNotes.find((n) => n.id === id);
+    await deleteNoteLocalFirst(id, target?.audio_id);
     localNotes = localNotes.filter((n) => n.id !== id);
     renderNotesGrid();
   });
 
   const modal = document.getElementById('new-note-modal');
   document.getElementById('new-note-btn')?.addEventListener('click', () => {
+    resetModalAudio();
     (document.getElementById('modal-heading') as HTMLElement).textContent = 'New Workspace Note';
     (document.getElementById('editing-note-id') as HTMLInputElement).value = '';
     (document.getElementById('modal-title') as HTMLInputElement).value = '';
@@ -289,25 +483,148 @@ import Base from '../layouts/Base.astro';
   });
 
   document.getElementById('cancel-btn')?.addEventListener('click', () => {
+    resetModalAudio();
     modal?.classList.add('hidden');
   });
   document.getElementById('close-modal-x')?.addEventListener('click', () => {
+    resetModalAudio();
     modal?.classList.add('hidden');
   });
 
+  // Audio recording button
+  document.getElementById('record-audio-btn')?.addEventListener('click', async () => {
+    setAudioError('');
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      stopRecordingIfActive();
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setAudioError('Audio recording is not supported in this browser.');
+      return;
+    }
+
+    try {
+      recordStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : '';
+      mediaRecorder = preferredMime
+        ? new MediaRecorder(recordStream, { mimeType: preferredMime, audioBitsPerSecond: 24000 })
+        : new MediaRecorder(recordStream, { audioBitsPerSecond: 24000 });
+
+      recordChunks = [];
+      recordStartMs = Date.now();
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordChunks.push(ev.data);
+      };
+      mediaRecorder.onstop = () => {
+        const durationS = Math.max(1, Math.round((Date.now() - recordStartMs) / 1000));
+        const mime = mediaRecorder?.mimeType || 'audio/webm';
+        const blob = new Blob(recordChunks, { type: mime });
+        if (blob.size > 10 * 1024 * 1024) {
+          setAudioError('Recorded audio exceeds 10 MB limit.');
+          return;
+        }
+        activeAudioId = crypto.randomUUID();
+        pendingAudioBlob = blob;
+        pendingAudioMime = mime;
+        pendingAudioDuration = durationS;
+        pendingAudioSize = blob.size;
+        showAudioPreview(blob, durationS, blob.size);
+      };
+
+      mediaRecorder.start(250);
+      const btn = document.getElementById('record-audio-btn');
+      if (btn) {
+        btn.classList.remove('bg-signature-coral');
+        btn.classList.add('bg-ink');
+        btn.innerHTML = '<span>■ Stop (0:00)</span>';
+        recordTimer = setInterval(() => {
+          const sec = Math.floor((Date.now() - recordStartMs) / 1000);
+          btn.innerHTML = `<span>■ Stop (${formatDuration(sec)})</span>`;
+        }, 500);
+      }
+    } catch {
+      setAudioError('Microphone access was denied or unavailable.');
+    }
+  });
+
+  // Audio file upload
+  document.getElementById('upload-audio-input')?.addEventListener('change', (e) => {
+    setAudioError('');
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setAudioError('Audio file exceeds the 10 MB per-note limit.');
+      input.value = '';
+      return;
+    }
+    stopRecordingIfActive();
+    activeAudioId = crypto.randomUUID();
+    pendingAudioBlob = file;
+    pendingAudioMime = file.type || 'audio/mpeg';
+    pendingAudioSize = file.size;
+    pendingAudioDuration = 0;
+
+    const probe = new Audio();
+    const tmpUrl = URL.createObjectURL(file);
+    probe.src = tmpUrl;
+    probe.addEventListener('loadedmetadata', () => {
+      if (Number.isFinite(probe.duration)) {
+        pendingAudioDuration = Math.round(probe.duration);
+        const meta = document.getElementById('modal-audio-meta');
+        if (meta) {
+          const parts = [formatDuration(pendingAudioDuration), formatBytes(file.size)].filter(Boolean);
+          meta.textContent = parts.join(' · ');
+        }
+      }
+      URL.revokeObjectURL(tmpUrl);
+    });
+
+    showAudioPreview(file, 0, file.size);
+    input.value = '';
+  });
+
+  document.getElementById('remove-audio-btn')?.addEventListener('click', () => {
+    stopRecordingIfActive();
+    activeAudioId = null;
+    pendingAudioBlob = null;
+    pendingAudioMime = 'audio/webm';
+    pendingAudioDuration = 0;
+    pendingAudioSize = 0;
+    clearAudioPreview();
+  });
+
   document.getElementById('save-modal-btn')?.addEventListener('click', async () => {
+    stopRecordingIfActive();
     const editId = (document.getElementById('editing-note-id') as HTMLInputElement).value.trim();
     const title = (document.getElementById('modal-title') as HTMLInputElement).value.trim();
     const projectId = (document.getElementById('modal-project-id') as HTMLSelectElement).value.trim() || null;
     const body = (document.getElementById('modal-body') as HTMLTextAreaElement).value.trim();
-    if (!title && !body) return;
+    if (!title && !body && !activeAudioId && !pendingAudioBlob) return;
+
+    if (originalAudioId && originalAudioId !== activeAudioId) {
+      await deleteAudioLocalFirst(originalAudioId);
+    }
+
+    if (pendingAudioBlob && activeAudioId) {
+      await saveAudioLocalFirst(activeAudioId, pendingAudioBlob, pendingAudioMime, pendingAudioDuration);
+    }
 
     const noteId = editId || crypto.randomUUID();
     const saved = await saveNoteLocalFirst({
       id: noteId,
       project_id: projectId,
-      title: title || 'Untitled Note',
+      title: title || (activeAudioId ? 'Voice Note' : 'Untitled Note'),
       body,
+      audio_id: activeAudioId,
+      audio_mime: activeAudioId ? pendingAudioMime : null,
+      audio_duration_s: activeAudioId ? pendingAudioDuration : null,
+      audio_size_bytes: activeAudioId ? pendingAudioSize : null,
       updated_at: new Date().toISOString(),
     });
 
@@ -318,6 +635,7 @@ import Base from '../layouts/Base.astro';
       localNotes.unshift(saved);
     }
 
+    resetModalAudio();
     modal?.classList.add('hidden');
     (document.getElementById('editing-note-id') as HTMLInputElement).value = '';
     (document.getElementById('modal-title') as HTMLInputElement).value = '';

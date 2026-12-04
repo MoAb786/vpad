@@ -4,7 +4,16 @@ interface AssetsFetcher {
 
 interface KVNamespace {
   get(key: string, type: 'json'): Promise<unknown>;
-  put(key: string, value: string): Promise<void>;
+  getWithMetadata(
+    key: string,
+    type: 'arrayBuffer'
+  ): Promise<{ value: ArrayBuffer | null; metadata: { contentType?: string } | null }>;
+  put(
+    key: string,
+    value: string | ArrayBuffer,
+    options?: { metadata?: Record<string, unknown> }
+  ): Promise<void>;
+  delete(key: string): Promise<void>;
 }
 
 export interface Env {
@@ -27,6 +36,10 @@ interface NoteRecord {
   title: string;
   body: string;
   project_id?: string | null;
+  audio_id?: string | null;
+  audio_mime?: string | null;
+  audio_duration_s?: number | null;
+  audio_size_bytes?: number | null;
   updated_at: string;
 }
 
@@ -85,6 +98,13 @@ async function resolveNamespaceKey(request: Request): Promise<string> {
     .slice(0, 24);
   return `vpad:ns:${hex}:store`;
 }
+
+function resolveAudioKey(nsKey: string, audioId: string): string {
+  const prefix = nsKey.replace(/:store$/, '');
+  return `${prefix}:audio:${encodeURIComponent(audioId)}`;
+}
+
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MiB per note audio clip
 
 async function readStore(kv: KVNamespace, key: string): Promise<WorkspaceStore> {
   const raw = await kv.get(key, 'json');
@@ -171,6 +191,14 @@ export default {
           for (const id of body.delete_ids) {
             if (typeof id === 'string' && id) deletedSet.add(id);
           }
+          const removedAudioIds = store.notes
+            .filter((n) => deletedSet.has(n.id) && n.audio_id)
+            .map((n) => n.audio_id as string);
+          if (removedAudioIds.length > 0) {
+            await Promise.allSettled(
+              removedAudioIds.map((aid) => kv.delete(resolveAudioKey(nsKey, aid)))
+            );
+          }
           store.transcriptions = store.transcriptions.filter((t) => !deletedSet.has(t.id));
           store.notes = store.notes.filter((n) => !deletedSet.has(n.id));
           store.projects = store.projects.filter((p) => !deletedSet.has(p.id));
@@ -201,6 +229,10 @@ export default {
                 title: n.title || 'Untitled Note',
                 body: n.body || '',
                 project_id: n.project_id ?? null,
+                audio_id: n.audio_id ?? null,
+                audio_mime: n.audio_mime ?? null,
+                audio_duration_s: n.audio_duration_s ?? null,
+                audio_size_bytes: n.audio_size_bytes ?? null,
                 updated_at: n.updated_at || new Date().toISOString(),
               });
             }
@@ -291,6 +323,10 @@ export default {
           title: item.title || 'Untitled Note',
           body: item.body || '',
           project_id: item.project_id ?? null,
+          audio_id: item.audio_id ?? null,
+          audio_mime: item.audio_mime ?? null,
+          audio_duration_s: item.audio_duration_s ?? null,
+          audio_size_bytes: item.audio_size_bytes ?? null,
           updated_at: item.updated_at || new Date().toISOString(),
         });
         store.notes.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
@@ -303,9 +339,55 @@ export default {
       const id = decodeURIComponent(url.pathname.slice('/api/notes/'.length));
       const store = await readStore(kv, nsKey);
       if (request.method === 'DELETE') {
+        const target = store.notes.find((n) => n.id === id);
+        if (target?.audio_id) {
+          await kv.delete(resolveAudioKey(nsKey, target.audio_id));
+        }
         store.notes = store.notes.filter((n) => n.id !== id);
         if (!store.deleted_ids.includes(id)) store.deleted_ids.push(id);
         await writeStore(kv, nsKey, store);
+        return jsonResponse({ ok: true });
+      }
+    }
+
+    // Audio blob CRUD (stored as separate KV keys to keep /api/sync fast)
+    if (url.pathname.startsWith('/api/audio/')) {
+      const audioId = decodeURIComponent(url.pathname.slice('/api/audio/'.length));
+      if (!audioId || audioId.includes('/')) {
+        return jsonResponse({ error: 'Invalid audio id' }, 400);
+      }
+      const audioKey = resolveAudioKey(nsKey, audioId);
+
+      if (request.method === 'GET') {
+        const { value, metadata } = await kv.getWithMetadata(audioKey, 'arrayBuffer');
+        if (!value) {
+          return jsonResponse({ error: 'Audio not found' }, 404);
+        }
+        return new Response(value, {
+          status: 200,
+          headers: {
+            'Content-Type': metadata?.contentType || 'audio/webm',
+            'Cache-Control': 'private, max-age=31536000',
+            ...CORS_HEADERS,
+          },
+        });
+      }
+
+      if (request.method === 'PUT') {
+        const buf = await request.arrayBuffer();
+        if (!buf.byteLength) {
+          return jsonResponse({ error: 'Empty audio payload' }, 400);
+        }
+        if (buf.byteLength > MAX_AUDIO_BYTES) {
+          return jsonResponse({ error: 'Audio exceeds 10 MiB limit' }, 413);
+        }
+        const contentType = request.headers.get('Content-Type') || 'audio/webm';
+        await kv.put(audioKey, buf, { metadata: { contentType } });
+        return jsonResponse({ ok: true, id: audioId, size_bytes: buf.byteLength });
+      }
+
+      if (request.method === 'DELETE') {
+        await kv.delete(audioKey);
         return jsonResponse({ ok: true });
       }
     }
