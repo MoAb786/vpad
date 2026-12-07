@@ -8,7 +8,9 @@ Architecture:
 """
 from __future__ import annotations
 
+import argparse
 import fcntl
+import os
 import queue
 import signal
 import sys
@@ -30,7 +32,8 @@ from apps.desktop.transcriber import Transcriber
 
 
 class Agent:
-    def __init__(self) -> None:
+    def __init__(self, one_shot: bool = False) -> None:
+        self._one_shot = one_shot
         self._recording = False
         self._active_context = AppContext()
         self._db = Database()
@@ -43,6 +46,7 @@ class Agent:
 
         self._event_queue: queue.Queue[str] = queue.Queue()
         self._stop_event = threading.Event()
+        self._done_event = threading.Event()
         self._worker_thread = threading.Thread(
             target=self._worker_loop, daemon=True, name="vpad-worker"
         )
@@ -60,12 +64,12 @@ class Agent:
             return
 
         last_text = ""
-        interval = max(0.6, config.live_interval_s)
+        interval = max(1.0, config.live_interval_s)
         while not self._live_stop.wait(timeout=interval):
             if not self._recording or self._live_stop.is_set():
                 break
             try:
-                audio_window = self._recorder.peek_audio(last_seconds=6.0)
+                audio_window = self._recorder.peek_audio(last_seconds=3.5)
                 partial_text = self._transcriber.transcribe_preview(
                     audio_window, initial_prompt=prompt
                 )
@@ -143,6 +147,14 @@ class Agent:
         play_cue("cancel")
         self._indicator.show_cancelled()
         print("🚫 Recording cancelled.", flush=True)
+        if self._one_shot:
+            time.sleep(0.6)
+            self._done_event.set()
+
+    def _finish_one_shot(self, delay_s: float = 1.3) -> None:
+        if self._one_shot:
+            time.sleep(delay_s)
+            self._done_event.set()
 
     def _handle_stop(self) -> None:
         if not self._recording:
@@ -160,11 +172,13 @@ class Agent:
         if audio.size == 0:
             print("⚠️  No audio captured.", flush=True)
             self._indicator.show_error("No audio captured")
+            self._finish_one_shot(1.0)
             return
 
         print("⏳ Transcribing final…", flush=True)
         self._indicator.show_transcribing(context_label=ctx_label)
 
+        self._transcriber.wait_until_ready()
         prompt = self._dictionary.build_whisper_prompt(ctx.prompt_hint)
         t0 = time.perf_counter()
         try:
@@ -172,11 +186,13 @@ class Agent:
         except Exception as exc:
             print(f"❌ Transcription error: {exc}", flush=True)
             self._indicator.show_error("Transcription error")
+            self._finish_one_shot(1.2)
             return
 
         if not text:
             print("⚠️  No speech detected.", flush=True)
             self._indicator.show_error("No speech detected")
+            self._finish_one_shot(1.0)
             return
 
         processed, proc_mode = process_with_mode(text, context=ctx)
@@ -188,7 +204,10 @@ class Agent:
         )
 
         # Ensure hotkey modifiers are released before simulating paste/typing
-        self._hotkey.wait_for_modifiers_released(timeout=0.35)
+        if self._one_shot:
+            time.sleep(0.15)
+        else:
+            self._hotkey.wait_for_modifiers_released(timeout=0.35)
 
         try:
             inject(processed, context=ctx)
@@ -205,10 +224,19 @@ class Agent:
             user_id=config.user_id,
         )
         self._sync.sync_now()
+        self._finish_one_shot(1.3)
+
+    def toggle(self) -> None:
+        """Toggle recording on/off (used by OS-level shortcut signals)."""
+        self._event_queue.put("stop" if self._recording else "start")
 
     def start(self) -> None:
         print("🚀 Vpad starting…", flush=True)
         self._sync.start()
+        if self._one_shot:
+            self._worker_thread.start()
+            self._event_queue.put("start")
+            return
         self._transcriber.wait_until_ready()
         self._worker_thread.start()
         self._hotkey.start(callback=self._on_hotkey_event)
@@ -238,14 +266,35 @@ def _acquire_single_instance_lock():
     except BlockingIOError:
         fp.close()
         return None
-    fp.write(str(os.getpid()) if "os" in globals() else "")
+    fp.write(str(os.getpid()))
     fp.flush()
     return fp
 
 
+def _signal_running_instance() -> bool:
+    """Send SIGUSR1 to an already-running Vpad instance via its PID file."""
+    pid_path = config.db_path.parent / "vpad.pid"
+    try:
+        pid = int(pid_path.read_text().strip())
+        os.kill(pid, signal.SIGUSR1)
+        return True
+    except Exception:
+        return False
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Vpad desktop voice dictation agent")
+    parser.add_argument(
+        "--toggle",
+        action="store_true",
+        help="On-demand mode: start recording and exit after injection, or toggle an active instance.",
+    )
+    args = parser.parse_args()
+
     lock_fp = _acquire_single_instance_lock()
     if lock_fp is None:
+        if args.toggle and _signal_running_instance():
+            sys.exit(0)
         print(
             "⚠️  Another Vpad desktop agent is already running. Exiting duplicate instance.",
             file=sys.stderr,
@@ -253,23 +302,36 @@ def main() -> None:
         )
         sys.exit(0)
 
-    agent = Agent()
+    pid_path = config.db_path.parent / "vpad.pid"
+    pid_path.write_text(str(os.getpid()))
+
+    agent = Agent(one_shot=args.toggle)
 
     def _sigterm(_signum, _frame):
         agent.stop()
+        pid_path.unlink(missing_ok=True)
         lock_fp.close()
         sys.exit(0)
 
+    def _sigusr1(_signum, _frame):
+        agent.toggle()
+
     signal.signal(signal.SIGTERM, _sigterm)
+    signal.signal(signal.SIGUSR1, _sigusr1)
     agent.start()
 
     try:
-        while True:
-            time.sleep(1)
+        if args.toggle:
+            while not agent._done_event.wait(timeout=0.5):
+                pass
+        else:
+            while True:
+                time.sleep(1)
     except KeyboardInterrupt:
         pass
     finally:
         agent.stop()
+        pid_path.unlink(missing_ok=True)
         lock_fp.close()
 
 

@@ -1,70 +1,77 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Vpad Automatic Desktop Setup & Service Installer
-# Installs systemd user service, autostart, and application launcher.
+# Vpad On-Demand Desktop Setup
+# Installs an on-demand toggle launcher and binds Ctrl+Space natively in GNOME
+# so Vpad works on Wayland & X11 across reboots with zero background CPU/RAM load.
 # ==============================================================================
 
 set -e
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SERVICE_DIR="$HOME/.config/systemd/user"
-AUTOSTART_DIR="$HOME/.config/autostart"
+BIN_DIR="$HOME/.local/bin"
 APPS_DIR="$HOME/.local/share/applications"
+AUTOSTART_DIR="$HOME/.config/autostart"
+TOGGLE_CMD="$BIN_DIR/vpad-toggle"
 
-echo "🎙️  Installing Vpad Desktop Agent..."
+echo "🎙️  Installing Vpad On-Demand Desktop Agent..."
 
-# 1. Ensure target directories exist
-mkdir -p "$SERVICE_DIR"
-mkdir -p "$AUTOSTART_DIR"
+mkdir -p "$BIN_DIR"
 mkdir -p "$APPS_DIR"
 
-# 2. Determine active display
-CURRENT_DISPLAY="${DISPLAY:-:1}"
+# 1. Disable always-on background systemd service & legacy autostart so nothing
+#    runs in the background when idle.
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl --user stop vpad.service 2>/dev/null || true
+  systemctl --user disable vpad.service 2>/dev/null || true
+fi
+rm -f "$AUTOSTART_DIR/vpad.desktop"
 
-# 3. Generate resolved service file with absolute project directory
-cat <<EOF > "$SERVICE_DIR/vpad.service"
-[Unit]
-Description=Vpad Local-First Voice Dictation & HUD Agent
-PartOf=graphical-session.target
-After=graphical-session.target
-
-[Service]
-Type=simple
-WorkingDirectory=$PROJECT_DIR
-Environment="DISPLAY=$CURRENT_DISPLAY"
-Environment="PYTHONUNBUFFERED=1"
-ExecStart=/usr/bin/python3 -m apps.desktop.main
-Restart=on-failure
-RestartSec=3
-
-[Install]
-WantedBy=default.target
+# 2. Create on-demand toggle wrapper script (logs to ~/.local/share/vpad/vpad.log)
+cat <<EOF > "$TOGGLE_CMD"
+#!/usr/bin/env bash
+mkdir -p "\$HOME/.local/share/vpad"
+cd "$PROJECT_DIR"
+exec /usr/bin/python3 -m apps.desktop.main --toggle >> "\$HOME/.local/share/vpad/vpad.log" 2>&1
 EOF
+chmod +x "$TOGGLE_CMD"
 
-# 4. Generate resolved desktop launcher & autostart entry
+# 3. Create desktop launcher (no autostart)
 cat <<EOF > "$APPS_DIR/vpad.desktop"
 [Desktop Entry]
 Type=Application
 Name=Vpad Voice Dictation
 GenericName=Voice Dictation Agent
-Comment=Local-first voice dictation agent that types anywhere with Ctrl+Space
-Exec=/usr/bin/python3 -m apps.desktop.main
+Comment=On-demand voice dictation (press Ctrl+Space to start/stop)
+Exec=$TOGGLE_CMD
 Path=$PROJECT_DIR
 Icon=audio-input-microphone
 Terminal=false
 Categories=Utility;Audio;Office;
 StartupNotify=false
-X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-enabled=false
 EOF
 
-# Remove legacy XDG autostart duplicate if present (systemd manages background startup)
-rm -f "$AUTOSTART_DIR/vpad.desktop"
+# 4. Bind Ctrl+Space natively in GNOME (persists across reboots, works on Wayland)
+if command -v gsettings >/dev/null 2>&1; then
+  KEY_PATH="/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/vpad/"
+  SCHEMA="org.gnome.settings-daemon.plugins.media-keys"
+  KEY_SCHEMA="org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$KEY_PATH"
 
-# 5. Reload, enable, and restart systemd user service
-systemctl --user daemon-reload
-systemctl --user enable vpad.service
-systemctl --user restart vpad.service
+  EXISTING="$(gsettings get "$SCHEMA" custom-keybindings)"
+  if [[ "$EXISTING" != *"$KEY_PATH"* ]]; then
+    if [[ "$EXISTING" == "@as []" || "$EXISTING" == "[]" ]]; then
+      gsettings set "$SCHEMA" custom-keybindings "['$KEY_PATH']"
+    else
+      UPDATED="${EXISTING%]}, '$KEY_PATH']"
+      gsettings set "$SCHEMA" custom-keybindings "$UPDATED"
+    fi
+  fi
 
-echo "✅ Vpad installed and started successfully!"
-echo "✨ Status: Running in the background."
-echo "💡 Press 'Ctrl + Space' anywhere on your desktop to dictate!"
+  gsettings set "$KEY_SCHEMA" name "Vpad Voice Dictation"
+  gsettings set "$KEY_SCHEMA" command "$TOGGLE_CMD"
+  gsettings set "$KEY_SCHEMA" binding "<Control>space"
+fi
+
+echo "✅ Vpad on-demand setup complete!"
+echo "✨ Zero background load when idle; persists permanently across reboots."
+echo "💡 Press 'Ctrl + Space' anywhere to start recording, and press 'Ctrl + Space' again to transcribe & paste!"

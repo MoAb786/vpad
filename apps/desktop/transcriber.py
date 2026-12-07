@@ -105,14 +105,24 @@ class Transcriber:
     def _load(self) -> None:
         print(f"[transcriber] Loading model '{config.model}'…", flush=True)
         try:
-            threads = min(4, os.cpu_count() or 4)
-            self._model = WhisperModel(
-                config.model,
-                device=config.device,
-                compute_type=config.compute_type,
-                cpu_threads=threads,
-                num_workers=1,
-            )
+            threads = max(1, min(config.cpu_threads, os.cpu_count() or 2))
+            try:
+                self._model = WhisperModel(
+                    config.model,
+                    device=config.device,
+                    compute_type=config.compute_type,
+                    cpu_threads=threads,
+                    num_workers=1,
+                    local_files_only=True,
+                )
+            except Exception:
+                self._model = WhisperModel(
+                    config.model,
+                    device=config.device,
+                    compute_type=config.compute_type,
+                    cpu_threads=threads,
+                    num_workers=1,
+                )
             self._ready.set()
             print(
                 f"[transcriber] Model '{config.model}' loaded ({threads} CPU threads, "
@@ -227,8 +237,7 @@ class Transcriber:
                 best_of=1,
                 temperature=0.0,
                 condition_on_previous_text=False,
-                vad_filter=True,
-                vad_parameters={"threshold": 0.45, "min_silence_duration_ms": 250},
+                vad_filter=False,
             )
             text = " ".join(seg.text for seg in segments).strip()
             if _is_hallucination(text, raw_rms):

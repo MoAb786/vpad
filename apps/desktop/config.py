@@ -64,7 +64,8 @@ class Config:
     # Whisper inference settings
     device: str = field(default_factory=lambda: _env_str("VPAD_DEVICE", default="cpu"))
     compute_type: str = field(default_factory=lambda: _env_str("VPAD_COMPUTE_TYPE", default="int8"))
-    beam_size: int = field(default_factory=lambda: _env_int("VPAD_BEAM_SIZE", 2))
+    cpu_threads: int = field(default_factory=lambda: _env_int("VPAD_CPU_THREADS", 2))
+    beam_size: int = field(default_factory=lambda: _env_int("VPAD_BEAM_SIZE", 1))
     # Language: "auto" lets Whisper detect; else BCP-47 tag like "en", "fr"
     language: str = field(default_factory=lambda: _env_str("VPAD_LANGUAGE", "VOICEFLOW_LANGUAGE", "auto"))
 
@@ -78,7 +79,7 @@ class Config:
     hotkey_mode: str = field(default_factory=lambda: _env_str("VPAD_HOTKEY_MODE", default="hybrid").lower())
     hold_threshold_ms: int = field(default_factory=lambda: _env_int("VPAD_HOLD_THRESHOLD_MS", 320))
     live_preview: bool = field(default_factory=lambda: _env_bool("VPAD_LIVE_PREVIEW", True))
-    live_interval_s: float = field(default_factory=lambda: _env_float("VPAD_LIVE_INTERVAL", 1.1))
+    live_interval_s: float = field(default_factory=lambda: _env_float("VPAD_LIVE_INTERVAL", 1.6))
     sound_cues: bool = field(default_factory=lambda: _env_bool("VPAD_SOUND_CUES", True))
 
     # ── Audio Device ────────────────────────────────────────────────────────

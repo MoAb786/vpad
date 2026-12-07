@@ -127,21 +127,12 @@ def _write_clipboard(text: str) -> bool:
         return False
 
 
+_last_paste_verified = True
+
+
 def _trigger_paste(is_terminal: bool) -> bool:
     """Send Ctrl+Shift+V (terminal) or Ctrl+V (GUI) via best available backend."""
-    if not _is_wayland() and shutil.which("xdotool"):
-        chord = "ctrl+shift+v" if is_terminal else "ctrl+v"
-        try:
-            subprocess.run(
-                ["xdotool", "key", "--clearmodifiers", chord],
-                check=True,
-                timeout=2.0,
-                capture_output=True,
-            )
-            return True
-        except Exception:
-            pass
-
+    global _last_paste_verified
     if _is_wayland() and shutil.which("ydotool"):
         # ydotool key codes: 29=LCtrl, 42=LShift, 47=V
         try:
@@ -150,6 +141,21 @@ def _trigger_paste(is_terminal: bool) -> bool:
             else:
                 cmd = ["ydotool", "key", "29:1", "47:1", "47:0", "29:0"]
             subprocess.run(cmd, check=True, timeout=2.0, capture_output=True)
+            _last_paste_verified = True
+            return True
+        except Exception:
+            pass
+
+    if shutil.which("xdotool"):
+        chord = "ctrl+shift+v" if is_terminal else "ctrl+v"
+        try:
+            subprocess.run(
+                ["xdotool", "key", "--clearmodifiers", chord],
+                check=True,
+                timeout=2.0,
+                capture_output=True,
+            )
+            _last_paste_verified = not _is_wayland()
             return True
         except Exception:
             pass
@@ -167,23 +173,29 @@ def _trigger_paste(is_terminal: bool) -> bool:
             with kb.pressed(Key.ctrl):
                 kb.press("v")
                 kb.release("v")
+        _last_paste_verified = not _is_wayland()
         return True
     except Exception:
+        _last_paste_verified = False
         return False
 
 
 def _inject_clipboard(text: str, is_terminal: bool) -> bool:
+    global _last_paste_verified
     original, had_original = _read_clipboard()
     if not _write_clipboard(text):
         return False
 
+    _last_paste_verified = True
     time.sleep(0.05)  # allow X11/Wayland clipboard selection ownership to settle
     pasted = _trigger_paste(is_terminal)
     if not pasted:
         return False
 
-    time.sleep(0.16)  # allow target app to read clipboard before restoring
-    if had_original and original is not None:
+    # On Wayland without ydotool/wtype, X11 paste only works in XWayland windows;
+    # keep the text in the clipboard so native Wayland windows can still Ctrl+V.
+    if _last_paste_verified and had_original and original is not None:
+        time.sleep(0.16)  # allow target app to read clipboard before restoring
         _write_clipboard(original)
     return True
 
