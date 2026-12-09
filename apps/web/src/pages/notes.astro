@@ -108,6 +108,84 @@ import Base from '../layouts/Base.astro';
     </div>
   </div>
 
+  <!-- Read / Preview Note Popup Modal -->
+  <div
+    id="read-note-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-ink/40 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="read-modal-title"
+  >
+    <div
+      id="read-modal-card"
+      class="bg-signature-cream border-2 border-ink rounded-2xl shadow-editorial-pop max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden"
+    >
+      <!-- Fixed Header -->
+      <div class="shrink-0 px-6 pt-5 pb-4 border-b-2 border-ink/15 bg-canvas-pure/60 flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <div id="read-modal-project-wrap" class="hidden mb-2">
+            <span
+              id="read-modal-project"
+              class="inline-block px-2.5 py-0.5 rounded-full bg-canvas-pure border border-ink text-[10px] font-mono font-black uppercase text-ink shadow-editorial-pop-sm"
+            ></span>
+          </div>
+          <h2 id="read-modal-title" class="font-display font-black text-ink text-xl sm:text-2xl tracking-tight leading-snug break-words"></h2>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="read-modal-edit-btn"
+            type="button"
+            title="Edit note"
+            class="px-2.5 py-1.5 bg-canvas-pure hover:bg-white text-ink text-xs font-bold rounded-lg border border-ink transition shadow-editorial-pop-sm flex items-center gap-1"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+            </svg>
+            <span class="hidden sm:inline">Edit</span>
+          </button>
+          <button
+            id="read-modal-copy-btn"
+            type="button"
+            title="Copy note"
+            class="px-2.5 py-1.5 bg-canvas-pure hover:bg-white text-ink text-xs font-bold rounded-lg border border-ink transition shadow-editorial-pop-sm flex items-center gap-1"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+            </svg>
+            <span class="hidden sm:inline">Copy</span>
+          </button>
+          <button
+            id="close-read-modal-btn"
+            type="button"
+            title="Close preview"
+            class="px-2.5 py-1.5 bg-canvas-pure hover:bg-surface-soft text-ink text-xs font-mono font-bold rounded-lg border border-ink transition shadow-editorial-pop-sm"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div id="read-modal-scroll" class="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4">
+        <p id="read-modal-body" class="text-ink text-sm sm:text-base leading-relaxed whitespace-pre-wrap break-words font-medium"></p>
+        <p id="read-modal-empty" class="hidden text-muted text-sm italic">No text content in this note.</p>
+        <div id="read-modal-audio-wrap" class="hidden p-3 bg-canvas-pure/90 border border-ink rounded-xl">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span id="read-modal-audio-meta" class="text-xs font-mono font-bold text-ink">🎙️ Audio</span>
+          </div>
+          <audio id="read-modal-audio-player" controls class="w-full h-9 hidden"></audio>
+          <p id="read-modal-audio-status" class="text-xs font-mono text-muted hidden"></p>
+        </div>
+      </div>
+
+      <!-- Fixed Footer -->
+      <div class="shrink-0 px-6 py-3 border-t-2 border-ink/15 bg-canvas-pure/60 flex items-center justify-between text-[11px] font-mono font-bold text-ink/80">
+        <span id="read-modal-date"></span>
+        <span id="read-modal-stats"></span>
+      </div>
+    </div>
+  </div>
+
   <!-- Custom Confirmation Dialog (Replaces native browser Chrome popup) -->
   <div id="confirm-dialog" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm">
     <div class="bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-7 shadow-editorial-pop max-w-sm w-full">
@@ -150,6 +228,8 @@ import Base from '../layouts/Base.astro';
   let selectedFilterProject = '';
   const noteColors = ['bg-signature-cream', 'bg-signature-peach', 'bg-signature-mint', 'bg-signature-yellow', 'bg-signature-lilac'];
   let pendingDeleteId: string | null = null;
+  let readModalNoteId: string | null = null;
+  let readModalAudioUrl: string | null = null;
 
   // Audio modal state
   let activeAudioId: string | null = null;
@@ -322,11 +402,22 @@ import Base from '../layouts/Base.astro';
       const cardBg = noteColors[idx % noteColors.length];
       const project = allProjects.find((p) => p.id === n.project_id);
       return `
-      <div id="note-${escapeHtml(n.id)}" class="border-2 border-ink ${cardBg} rounded-2xl p-6 transition shadow-editorial-pop flex flex-col justify-between group">
+      <div id="note-${escapeHtml(n.id)}" data-preview-note="${escapeHtml(n.id)}" data-card-bg="${cardBg}" class="note-card cursor-pointer border-2 border-ink ${cardBg} rounded-2xl p-6 transition shadow-editorial-pop hover:-translate-y-0.5 flex flex-col justify-between group">
         <div>
           <div class="flex items-start justify-between gap-2 mb-2">
-            <h3 class="font-display font-black text-ink text-lg tracking-tight leading-snug">${escapeHtml(n.title || 'Untitled Note')}</h3>
+            <h3 class="font-display font-black text-ink text-lg tracking-tight leading-snug break-words">${escapeHtml(n.title || 'Untitled Note')}</h3>
             <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                data-preview-btn="${escapeHtml(n.id)}"
+                data-card-bg="${cardBg}"
+                title="Read note"
+                class="preview-note-btn text-ink bg-canvas-pure hover:bg-white p-1.5 rounded-lg border border-ink transition shadow-editorial-pop-sm"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                </svg>
+              </button>
               <button
                 data-edit-note="${escapeHtml(n.id)}"
                 title="Edit note"
@@ -414,32 +505,31 @@ import Base from '../layouts/Base.astro';
       });
     });
 
-    gridEl.querySelectorAll('.edit-note-btn').forEach((btn) => {
-      btn.addEventListener('click', async (e) => {
-        const id = (e.currentTarget as HTMLElement).getAttribute('data-edit-note');
-        if (!id) return;
-        const note = localNotes.find((item) => item.id === id);
-        if (!note) return;
+    gridEl.querySelectorAll('.note-card').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('button, a, audio, [data-audio-card]')) return;
+        const id = card.getAttribute('data-preview-note');
+        const bg = card.getAttribute('data-card-bg') || 'bg-signature-cream';
+        if (id) openReadModal(id, bg);
+      });
+    });
 
-        resetModalAudio();
-        (document.getElementById('modal-heading') as HTMLElement).textContent = 'Edit Note';
-        (document.getElementById('editing-note-id') as HTMLInputElement).value = note.id;
-        (document.getElementById('modal-title') as HTMLInputElement).value = note.title || '';
-        (document.getElementById('modal-project-id') as HTMLSelectElement).value = note.project_id || '';
-        (document.getElementById('modal-body') as HTMLTextAreaElement).value = note.body || '';
-        if (note.audio_id) {
-          activeAudioId = note.audio_id;
-          originalAudioId = note.audio_id;
-          pendingAudioMime = note.audio_mime || 'audio/webm';
-          pendingAudioDuration = note.audio_duration_s || 0;
-          pendingAudioSize = note.audio_size_bytes || 0;
-          const blob = await loadAudioBlob(note.audio_id);
-          if (blob) {
-            showAudioPreview(blob, pendingAudioDuration, pendingAudioSize || blob.size);
-          }
-        }
-        modal?.classList.remove('hidden');
-        (document.getElementById('modal-body') as HTMLTextAreaElement)?.focus();
+    gridEl.querySelectorAll('.preview-note-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const el = e.currentTarget as HTMLElement;
+        const id = el.getAttribute('data-preview-btn');
+        const bg = el.getAttribute('data-card-bg') || 'bg-signature-cream';
+        if (id) openReadModal(id, bg);
+      });
+    });
+
+    gridEl.querySelectorAll('.edit-note-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = (e.currentTarget as HTMLElement).getAttribute('data-edit-note');
+        if (id) openEditModal(id);
       });
     });
 
@@ -452,6 +542,167 @@ import Base from '../layouts/Base.astro';
       });
     });
   }
+
+  async function openEditModal(id: string) {
+    const note = localNotes.find((item) => item.id === id);
+    if (!note) return;
+
+    resetModalAudio();
+    (document.getElementById('modal-heading') as HTMLElement).textContent = 'Edit Note';
+    (document.getElementById('editing-note-id') as HTMLInputElement).value = note.id;
+    (document.getElementById('modal-title') as HTMLInputElement).value = note.title || '';
+    (document.getElementById('modal-project-id') as HTMLSelectElement).value = note.project_id || '';
+    (document.getElementById('modal-body') as HTMLTextAreaElement).value = note.body || '';
+    if (note.audio_id) {
+      activeAudioId = note.audio_id;
+      originalAudioId = note.audio_id;
+      pendingAudioMime = note.audio_mime || 'audio/webm';
+      pendingAudioDuration = note.audio_duration_s || 0;
+      pendingAudioSize = note.audio_size_bytes || 0;
+      const blob = await loadAudioBlob(note.audio_id);
+      if (blob) {
+        showAudioPreview(blob, pendingAudioDuration, pendingAudioSize || blob.size);
+      }
+    }
+    modal?.classList.remove('hidden');
+    modal?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    (document.getElementById('modal-body') as HTMLTextAreaElement)?.focus();
+  }
+
+  function closeReadModal() {
+    readModalNoteId = null;
+    if (readModalAudioUrl) {
+      URL.revokeObjectURL(readModalAudioUrl);
+      readModalAudioUrl = null;
+    }
+    const player = document.getElementById('read-modal-audio-player') as HTMLAudioElement | null;
+    if (player) {
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
+      player.classList.add('hidden');
+    }
+    document.getElementById('read-note-modal')?.classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+  }
+
+  async function openReadModal(id: string, cardBg = 'bg-signature-cream') {
+    const note = localNotes.find((item) => item.id === id);
+    if (!note) return;
+    readModalNoteId = id;
+
+    const cardEl = document.getElementById('read-modal-card');
+    if (cardEl) {
+      noteColors.forEach((c) => cardEl.classList.remove(c));
+      cardEl.classList.add(cardBg);
+    }
+
+    const project = allProjects.find((p) => p.id === note.project_id);
+    const projectWrap = document.getElementById('read-modal-project-wrap');
+    const projectEl = document.getElementById('read-modal-project');
+    if (project && projectWrap && projectEl) {
+      projectEl.textContent = `📁 ${project.name}`;
+      projectWrap.classList.remove('hidden');
+    } else {
+      projectWrap?.classList.add('hidden');
+    }
+
+    const titleEl = document.getElementById('read-modal-title');
+    if (titleEl) titleEl.textContent = note.title || 'Untitled Note';
+
+    const bodyEl = document.getElementById('read-modal-body');
+    const emptyEl = document.getElementById('read-modal-empty');
+    if (note.body) {
+      if (bodyEl) {
+        bodyEl.textContent = note.body;
+        bodyEl.classList.remove('hidden');
+      }
+      emptyEl?.classList.add('hidden');
+    } else {
+      bodyEl?.classList.add('hidden');
+      emptyEl?.classList.remove('hidden');
+    }
+
+    const dateEl = document.getElementById('read-modal-date');
+    if (dateEl) dateEl.textContent = new Date(note.updated_at).toLocaleString();
+
+    const statsEl = document.getElementById('read-modal-stats');
+    if (statsEl) {
+      const words = note.body ? note.body.trim().split(/\s+/).filter(Boolean).length : 0;
+      statsEl.textContent = note.body
+        ? `${words} words · ${note.body.length} chars`
+        : note.audio_id
+          ? 'Voice Note'
+          : 'Empty';
+    }
+
+    const audioWrap = document.getElementById('read-modal-audio-wrap');
+    const audioMeta = document.getElementById('read-modal-audio-meta');
+    const audioPlayer = document.getElementById('read-modal-audio-player') as HTMLAudioElement | null;
+    const audioStatus = document.getElementById('read-modal-audio-status');
+    if (readModalAudioUrl) {
+      URL.revokeObjectURL(readModalAudioUrl);
+      readModalAudioUrl = null;
+    }
+    if (note.audio_id && audioWrap && audioPlayer) {
+      audioWrap.classList.remove('hidden');
+      const parts = [formatDuration(note.audio_duration_s), formatBytes(note.audio_size_bytes)].filter(Boolean);
+      if (audioMeta) audioMeta.textContent = `🎙️ Audio${parts.length ? ` · ${parts.join(' · ')}` : ''}`;
+      audioPlayer.classList.add('hidden');
+      if (audioStatus) {
+        audioStatus.textContent = 'Loading audio…';
+        audioStatus.classList.remove('hidden');
+      }
+      document.getElementById('read-note-modal')?.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      const scrollEl = document.getElementById('read-modal-scroll');
+      if (scrollEl) scrollEl.scrollTop = 0;
+
+      const blob = await loadAudioBlob(note.audio_id);
+      if (readModalNoteId !== id) return;
+      if (blob) {
+        readModalAudioUrl = URL.createObjectURL(blob);
+        audioPlayer.src = readModalAudioUrl;
+        audioPlayer.classList.remove('hidden');
+        audioStatus?.classList.add('hidden');
+      } else if (audioStatus) {
+        audioStatus.textContent = 'Audio unavailable.';
+      }
+      return;
+    }
+
+    audioWrap?.classList.add('hidden');
+    document.getElementById('read-note-modal')?.classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+    const scrollEl = document.getElementById('read-modal-scroll');
+    if (scrollEl) scrollEl.scrollTop = 0;
+  }
+
+  document.getElementById('close-read-modal-btn')?.addEventListener('click', closeReadModal);
+  document.getElementById('read-note-modal')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeReadModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && readModalNoteId) closeReadModal();
+  });
+  document.getElementById('read-modal-copy-btn')?.addEventListener('click', () => {
+    if (!readModalNoteId) return;
+    const note = localNotes.find((item) => item.id === readModalNoteId);
+    if (!note) return;
+    navigator.clipboard.writeText(note.body || note.title || '');
+    const btn = document.getElementById('read-modal-copy-btn');
+    if (!btn) return;
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<span class="text-emerald-600 font-bold">✓ Copied</span>';
+    setTimeout(() => {
+      btn.innerHTML = orig;
+    }, 1200);
+  });
+  document.getElementById('read-modal-edit-btn')?.addEventListener('click', () => {
+    const id = readModalNoteId;
+    closeReadModal();
+    if (id) openEditModal(id);
+  });
 
   document.getElementById('confirm-cancel-btn')?.addEventListener('click', () => {
     pendingDeleteId = null;
