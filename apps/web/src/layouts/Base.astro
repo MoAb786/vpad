@@ -12,7 +12,7 @@ const {
   activeNav = 'dashboard',
 } = Astro.props;
 
-const siteUrl = Astro.site?.toString().replace(/\/$/, '') || 'https://vpad.moab.workers.dev';
+const siteUrl = Astro.site?.toString().replace(/\/$/, '') || 'https://vpad.app';
 const canonicalUrl = `${siteUrl}${Astro.url.pathname}`;
 const fullTitle = `${title} — Vpad`;
 ---

@@ -135,4 +135,4 @@ Disallow: /auth/
 Disallow: /404
 Disallow: /500
 
-Sitemap: https://vpad.moab.workers.dev/sitemap.xml
+Sitemap: https://vpad.app/sitemap.xml

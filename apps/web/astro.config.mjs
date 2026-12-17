@@ -5,7 +5,7 @@ import { loadEnv } from 'vite';
 const env = loadEnv(process.env.NODE_ENV || 'development', '../../', '');
 
 export default defineConfig({
-  site: env.PUBLIC_SITE_URL || 'https://vpad.moab.workers.dev',
+  site: env.PUBLIC_SITE_URL || 'https://vpad.app',
   integrations: [tailwind()],
   output: 'static',
   vite: {
