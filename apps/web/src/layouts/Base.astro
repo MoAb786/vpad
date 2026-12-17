@@ -87,7 +87,13 @@ const fullTitle = `${title} — Vpad`;
             href="/"
             class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition ${activeNav === 'dashboard' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
           >
-            Dashboard
+            Home
+          </a>
+          <a
+            href="/download"
+            class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition ${activeNav === 'download' ? 'text-ink bg-signature-coral text-white border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
+          >
+            Download
           </a>
           <a
             href="/tasks"
@@ -96,28 +102,22 @@ const fullTitle = `${title} — Vpad`;
             Tasks
           </a>
           <a
-            href="/history"
-            class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition ${activeNav === 'history' ? 'text-ink bg-signature-peach border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
-          >
-            History
-          </a>
-          <a
             href="/notes"
             class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition ${activeNav === 'notes' ? 'text-ink bg-signature-mint border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
           >
             Notes
           </a>
           <a
-            href="/projects"
-            class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition ${activeNav === 'projects' ? 'text-ink bg-signature-lilac border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
+            href="/history"
+            class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition ${activeNav === 'history' ? 'text-ink bg-signature-peach border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
           >
-            Projects
+            History
           </a>
           <div class="relative" id="tools-dropdown-wrap">
             <button
               id="tools-dropdown-btn"
               type="button"
-              class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition flex items-center gap-1 ${activeNav === 'snippets' || activeNav === 'modes' || activeNav === 'transcribe' || activeNav === 'download' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
+              class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition flex items-center gap-1 ${activeNav === 'projects' || activeNav === 'snippets' || activeNav === 'modes' || activeNav === 'transcribe' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
             >
               <span>Tools</span>
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
@@ -126,6 +126,9 @@ const fullTitle = `${title} — Vpad`;
               id="tools-dropdown-menu"
               class="hidden absolute left-0 mt-2 w-56 rounded-xl bg-canvas-pure border-2 border-ink shadow-editorial-pop p-1.5 space-y-1 overflow-hidden z-50"
             >
+              <a href="/projects" class={`block px-3 py-2 rounded-lg text-xs font-bold transition ${activeNav === 'projects' ? 'bg-signature-lilac text-ink border border-ink' : 'text-ink hover:bg-signature-cream'}`}>
+                Projects
+              </a>
               <a href="/snippets" class={`block px-3 py-2 rounded-lg text-xs font-bold transition ${activeNav === 'snippets' ? 'bg-signature-yellow text-ink border border-ink' : 'text-ink hover:bg-signature-cream'}`}>
                 Snippets &amp; Dictionary
               </a>
@@ -134,9 +137,6 @@ const fullTitle = `${title} — Vpad`;
               </a>
               <a href="/transcribe" class={`block px-3 py-2 rounded-lg text-xs font-bold transition ${activeNav === 'transcribe' ? 'bg-signature-yellow text-ink border border-ink' : 'text-ink hover:bg-signature-cream'}`}>
                 Audio File Transcriber
-              </a>
-              <a href="/download" class={`block px-3 py-2 rounded-lg text-xs font-bold transition ${activeNav === 'download' ? 'bg-signature-yellow text-ink border border-ink' : 'text-ink hover:bg-signature-cream'}`}>
-                Download &amp; Setup
               </a>
             </div>
           </div>
@@ -178,15 +178,15 @@ const fullTitle = `${title} — Vpad`;
     </div>
 
     <div id="mobile-menu" class="hidden md:hidden border-t-2 border-ink bg-canvas px-6 py-4 space-y-2">
-      <a href="/" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'dashboard' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Dashboard</a>
+      <a href="/" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'dashboard' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Home</a>
+      <a href="/download" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'download' ? 'bg-signature-coral text-white border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Download</a>
       <a href="/tasks" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'tasks' ? 'text-ink bg-signature-cyan border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Tasks</a>
-      <a href="/history" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'history' ? 'text-ink bg-signature-peach border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>History</a>
       <a href="/notes" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'notes' ? 'text-ink bg-signature-mint border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Notes</a>
+      <a href="/history" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'history' ? 'text-ink bg-signature-peach border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>History</a>
       <a href="/projects" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'projects' ? 'text-ink bg-signature-lilac border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Projects</a>
       <a href="/snippets" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'snippets' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Snippets &amp; Dictionary</a>
       <a href="/modes" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'modes' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>AI Modes &amp; Templates</a>
       <a href="/transcribe" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'transcribe' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Audio File Transcriber</a>
-      <a href="/download" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'download' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Download &amp; Setup</a>
     </div>
   </header>
 
