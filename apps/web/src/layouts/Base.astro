@@ -2,7 +2,7 @@
 export interface Props {
   title?: string;
   description?: string;
-  activeNav?: 'dashboard' | 'history' | 'notes' | 'projects' | 'settings' | 'about' | 'privacy' | 'terms' | 'contact';
+  activeNav?: 'dashboard' | 'tasks' | 'history' | 'notes' | 'projects' | 'settings' | 'about' | 'privacy' | 'terms' | 'contact';
 }
 const {
   title = 'Vpad',
@@ -88,6 +88,12 @@ const fullTitle = `${title} — Vpad`;
             Dashboard
           </a>
           <a
+            href="/tasks"
+            class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition ${activeNav === 'tasks' ? 'text-ink bg-signature-cyan border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
+          >
+            Tasks
+          </a>
+          <a
             href="/history"
             class={`px-3 py-1.5 rounded-lg border-2 whitespace-nowrap transition ${activeNav === 'history' ? 'text-ink bg-signature-peach border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}
           >
@@ -144,6 +150,7 @@ const fullTitle = `${title} — Vpad`;
 
     <div id="mobile-menu" class="hidden md:hidden border-t-2 border-ink bg-canvas px-6 py-4 space-y-2">
       <a href="/" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'dashboard' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Dashboard</a>
+      <a href="/tasks" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'tasks' ? 'text-ink bg-signature-cyan border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Tasks</a>
       <a href="/history" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'history' ? 'text-ink bg-signature-peach border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>History</a>
       <a href="/notes" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'notes' ? 'text-ink bg-signature-mint border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Notes</a>
       <a href="/projects" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'projects' ? 'text-ink bg-signature-lilac border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Projects</a>

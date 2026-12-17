@@ -11,21 +11,32 @@ import {
   cacheNote,
   cacheProject,
   cacheProjects,
+  cacheTask,
+  cacheTaskGroup,
+  cacheTaskGroups,
+  cacheTasks,
   cacheTranscriptions,
   clearCachedTranscriptions,
   deleteCachedAudioBlob,
   deleteCachedNote,
   deleteCachedProject,
+  deleteCachedTask,
+  deleteCachedTaskGroup,
   deleteCachedTranscription,
   getCachedAudioBlob,
   getCachedNotes,
   getCachedProjects,
+  getCachedTaskGroups,
+  getCachedTasks,
   getCachedTranscriptions,
   getPendingAudioBlobs,
   type CachedAudioBlob,
   type CachedNote,
   type CachedProject,
+  type CachedTask,
+  type CachedTaskGroup,
   type CachedTranscription,
+  type TaskGroupSort,
 } from './idb';
 
 const TOKEN_STORAGE_KEY = 'vpad_sync_token';
@@ -163,26 +174,34 @@ export async function checkCloudHealth(): Promise<SyncStatusInfo> {
  * Pushes any locally pending records/deletions and pulls remote state into IndexedDB.
  */
 export async function syncWithCloud(): Promise<boolean> {
-  const [localTrans, localNotes, localProjects] = await Promise.all([
+  const [localTrans, localNotes, localProjects, localGroups, localTasks] = await Promise.all([
     getCachedTranscriptions(200),
     getCachedNotes(),
     getCachedProjects(),
+    getCachedTaskGroups(),
+    getCachedTasks(),
   ]);
   const pendingTrans = localTrans.filter((t) => t.sync_status === 'pending');
   const pendingNotes = localNotes.filter((n) => n.sync_status === 'pending');
   const pendingProjects = localProjects.filter((p) => p.sync_status === 'pending');
+  const pendingGroups = localGroups.filter((g) => g.sync_status === 'pending');
+  const pendingTasks = localTasks.filter((t) => t.sync_status === 'pending');
   const pendingDeletes = getPendingDeletes();
 
   const hasPending =
     pendingTrans.length > 0 ||
     pendingNotes.length > 0 ||
     pendingProjects.length > 0 ||
+    pendingGroups.length > 0 ||
+    pendingTasks.length > 0 ||
     pendingDeletes.length > 0;
 
   const remote = await apiFetch<{
     transcriptions?: CachedTranscription[];
     notes?: CachedNote[];
     projects?: CachedProject[];
+    task_groups?: CachedTaskGroup[];
+    tasks?: CachedTask[];
     deleted_ids?: string[];
   }>(
     '/api/sync',
@@ -193,6 +212,8 @@ export async function syncWithCloud(): Promise<boolean> {
             transcriptions: pendingTrans,
             notes: pendingNotes,
             projects: pendingProjects,
+            task_groups: pendingGroups,
+            tasks: pendingTasks,
             delete_ids: pendingDeletes,
           }),
         }
@@ -210,6 +231,8 @@ export async function syncWithCloud(): Promise<boolean> {
     await deleteCachedTranscription(id);
     await deleteCachedNote(id);
     await deleteCachedProject(id);
+    await deleteCachedTaskGroup(id);
+    await deleteCachedTask(id);
   }
 
   if (Array.isArray(remote.transcriptions) && remote.transcriptions.length > 0) {
@@ -225,6 +248,16 @@ export async function syncWithCloud(): Promise<boolean> {
   if (Array.isArray(remote.projects) && remote.projects.length > 0) {
     await cacheProjects(
       remote.projects.map((p) => ({ ...p, sync_status: 'synced' as const }))
+    );
+  }
+  if (Array.isArray(remote.task_groups) && remote.task_groups.length > 0) {
+    await cacheTaskGroups(
+      remote.task_groups.map((g) => ({ ...g, sync_status: 'synced' as const }))
+    );
+  }
+  if (Array.isArray(remote.tasks) && remote.tasks.length > 0) {
+    await cacheTasks(
+      remote.tasks.map((t) => ({ ...t, sync_status: 'synced' as const }))
     );
   }
 
@@ -436,5 +469,132 @@ export async function clearAllTranscriptionsLocalFirst(): Promise<void> {
   await clearCachedTranscriptions();
   void apiFetch('/api/transcriptions', { method: 'DELETE' }).then((res) => {
     if (res) clearPendingDeletes(items.map((i) => i.id));
+  });
+}
+
+export async function saveTaskGroupLocalFirst(input: {
+  id?: string;
+  name: string;
+  pinned?: boolean;
+  position: number;
+  sort_by?: TaskGroupSort;
+  created_at?: string;
+}): Promise<CachedTaskGroup> {
+  const now = new Date().toISOString();
+  const group: CachedTaskGroup = {
+    id: input.id || crypto.randomUUID(),
+    name: input.name.trim() || 'Untitled Group',
+    pinned: Boolean(input.pinned),
+    position: input.position,
+    sort_by: input.sort_by || 'manual',
+    created_at: input.created_at || now,
+    updated_at: now,
+    sync_status: 'pending',
+  };
+  await cacheTaskGroup(group);
+
+  void apiFetch('/api/sync', {
+    method: 'POST',
+    body: JSON.stringify({ task_groups: [group] }),
+  }).then(async (res) => {
+    if (res) await cacheTaskGroup({ ...group, sync_status: 'synced' });
+  });
+
+  return group;
+}
+
+export async function saveTaskGroupsBatchLocalFirst(groups: CachedTaskGroup[]): Promise<void> {
+  if (!groups.length) return;
+  const now = new Date().toISOString();
+  const pending = groups.map((g) => ({ ...g, updated_at: now, sync_status: 'pending' as const }));
+  await cacheTaskGroups(pending);
+
+  void apiFetch('/api/sync', {
+    method: 'POST',
+    body: JSON.stringify({ task_groups: pending }),
+  }).then(async (res) => {
+    if (res) {
+      await cacheTaskGroups(pending.map((g) => ({ ...g, sync_status: 'synced' as const })));
+    }
+  });
+}
+
+export async function deleteTaskGroupLocalFirst(groupId: string): Promise<void> {
+  await deleteCachedTaskGroup(groupId);
+  addPendingDelete(groupId);
+
+  const allTasks = await getCachedTasks();
+  const childIds = allTasks.filter((t) => t.group_id === groupId).map((t) => t.id);
+  for (const tid of childIds) {
+    await deleteCachedTask(tid);
+    addPendingDelete(tid);
+  }
+
+  const deleteIds = [groupId, ...childIds];
+  void apiFetch('/api/sync', {
+    method: 'POST',
+    body: JSON.stringify({ delete_ids: deleteIds }),
+  }).then((res) => {
+    if (res) clearPendingDeletes(deleteIds);
+  });
+}
+
+export async function saveTaskLocalFirst(input: {
+  id?: string;
+  group_id: string;
+  title: string;
+  description?: string;
+  completed?: boolean;
+  position: number;
+  created_at?: string;
+}): Promise<CachedTask> {
+  const now = new Date().toISOString();
+  const task: CachedTask = {
+    id: input.id || crypto.randomUUID(),
+    group_id: input.group_id,
+    title: input.title.trim() || 'Untitled Task',
+    description: (input.description || '').trim(),
+    completed: Boolean(input.completed),
+    position: input.position,
+    created_at: input.created_at || now,
+    updated_at: now,
+    sync_status: 'pending',
+  };
+  await cacheTask(task);
+
+  void apiFetch('/api/sync', {
+    method: 'POST',
+    body: JSON.stringify({ tasks: [task] }),
+  }).then(async (res) => {
+    if (res) await cacheTask({ ...task, sync_status: 'synced' });
+  });
+
+  return task;
+}
+
+export async function saveTasksBatchLocalFirst(tasks: CachedTask[]): Promise<void> {
+  if (!tasks.length) return;
+  const now = new Date().toISOString();
+  const pending = tasks.map((t) => ({ ...t, updated_at: now, sync_status: 'pending' as const }));
+  await cacheTasks(pending);
+
+  void apiFetch('/api/sync', {
+    method: 'POST',
+    body: JSON.stringify({ tasks: pending }),
+  }).then(async (res) => {
+    if (res) {
+      await cacheTasks(pending.map((t) => ({ ...t, sync_status: 'synced' as const })));
+    }
+  });
+}
+
+export async function deleteTaskLocalFirst(taskId: string): Promise<void> {
+  await deleteCachedTask(taskId);
+  addPendingDelete(taskId);
+  void apiFetch('/api/sync', {
+    method: 'POST',
+    body: JSON.stringify({ delete_ids: [taskId] }),
+  }).then((res) => {
+    if (res) clearPendingDeletes([taskId]);
   });
 }

@@ -45,6 +45,31 @@ export interface CachedProject {
   sync_status?: 'synced' | 'pending';
 }
 
+export type TaskGroupSort = 'manual' | 'recent' | 'oldest' | 'title';
+
+export interface CachedTaskGroup {
+  id: string;
+  name: string;
+  pinned?: boolean;
+  position: number;
+  sort_by?: TaskGroupSort;
+  created_at: string;
+  updated_at: string;
+  sync_status: 'synced' | 'pending';
+}
+
+export interface CachedTask {
+  id: string;
+  group_id: string;
+  title: string;
+  description?: string;
+  completed?: boolean;
+  position: number;
+  created_at: string;
+  updated_at: string;
+  sync_status: 'synced' | 'pending';
+}
+
 let _db: IDBPDatabase | null = null;
 
 export async function getDB(): Promise<IDBPDatabase> {
@@ -52,7 +77,7 @@ export async function getDB(): Promise<IDBPDatabase> {
     throw new Error('IndexedDB is only accessible in browser environments');
   }
   if (_db) return _db;
-  _db = await openDB('vpad', 3, {
+  _db = await openDB('vpad', 4, {
     upgrade(db) {
       if (!db.objectStoreNames.contains('transcriptions')) {
         const ts = db.createObjectStore('transcriptions', { keyPath: 'id' });
@@ -68,6 +93,14 @@ export async function getDB(): Promise<IDBPDatabase> {
       }
       if (!db.objectStoreNames.contains('audio_blobs')) {
         db.createObjectStore('audio_blobs', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('task_groups')) {
+        const gs = db.createObjectStore('task_groups', { keyPath: 'id' });
+        gs.createIndex('position', 'position');
+      }
+      if (!db.objectStoreNames.contains('tasks')) {
+        const tks = db.createObjectStore('tasks', { keyPath: 'id' });
+        tks.createIndex('group_id', 'group_id');
       }
     },
   });
@@ -159,10 +192,64 @@ export async function getPendingAudioBlobs(): Promise<CachedAudioBlob[]> {
   return all.filter((a) => a.sync_status === 'pending');
 }
 
+export async function cacheTaskGroup(group: CachedTaskGroup): Promise<void> {
+  const db = await getDB();
+  await db.put('task_groups', group);
+}
+
+export async function cacheTaskGroups(groups: CachedTaskGroup[]): Promise<void> {
+  if (!groups.length) return;
+  const db = await getDB();
+  const tx = db.transaction('task_groups', 'readwrite');
+  await Promise.all(groups.map((g) => tx.store.put(g)));
+  await tx.done;
+}
+
+export async function getCachedTaskGroups(): Promise<CachedTaskGroup[]> {
+  const db = await getDB();
+  const all = (await db.getAll('task_groups')) as CachedTaskGroup[];
+  return all.sort((a, b) => {
+    if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+    if (a.position !== b.position) return a.position - b.position;
+    return a.created_at.localeCompare(b.created_at);
+  });
+}
+
+export async function deleteCachedTaskGroup(id: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('task_groups', id);
+}
+
+export async function cacheTask(task: CachedTask): Promise<void> {
+  const db = await getDB();
+  await db.put('tasks', task);
+}
+
+export async function cacheTasks(tasks: CachedTask[]): Promise<void> {
+  if (!tasks.length) return;
+  const db = await getDB();
+  const tx = db.transaction('tasks', 'readwrite');
+  await Promise.all(tasks.map((t) => tx.store.put(t)));
+  await tx.done;
+}
+
+export async function getCachedTasks(): Promise<CachedTask[]> {
+  const db = await getDB();
+  const all = (await db.getAll('tasks')) as CachedTask[];
+  return all.sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at));
+}
+
+export async function deleteCachedTask(id: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('tasks', id);
+}
+
 export async function clearAllCaches(): Promise<void> {
   const db = await getDB();
   await db.clear('transcriptions');
   await db.clear('notes');
   await db.clear('projects');
   await db.clear('audio_blobs');
+  await db.clear('task_groups');
+  await db.clear('tasks');
 }

@@ -50,10 +50,33 @@ interface ProjectRecord {
   created_at: string;
 }
 
+interface TaskGroupRecord {
+  id: string;
+  name: string;
+  pinned?: boolean;
+  position: number;
+  sort_by?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface TaskRecord {
+  id: string;
+  group_id: string;
+  title: string;
+  description?: string;
+  completed?: boolean;
+  position: number;
+  created_at: string;
+  updated_at: string;
+}
+
 interface WorkspaceStore {
   transcriptions: TranscriptionRecord[];
   notes: NoteRecord[];
   projects: ProjectRecord[];
+  task_groups?: TaskGroupRecord[];
+  tasks?: TaskRecord[];
   deleted_ids: string[];
   updated_at: string;
 }
@@ -62,6 +85,8 @@ const EMPTY_STORE: WorkspaceStore = {
   transcriptions: [],
   notes: [],
   projects: [],
+  task_groups: [],
+  tasks: [],
   deleted_ids: [],
   updated_at: new Date(0).toISOString(),
 };
@@ -117,6 +142,8 @@ async function readStore(kv: KVNamespace, key: string): Promise<WorkspaceStore> 
     transcriptions: Array.isArray(obj.transcriptions) ? obj.transcriptions : [],
     notes: Array.isArray(obj.notes) ? obj.notes : [],
     projects: Array.isArray(obj.projects) ? obj.projects : [],
+    task_groups: Array.isArray(obj.task_groups) ? obj.task_groups : [],
+    tasks: Array.isArray(obj.tasks) ? obj.tasks : [],
     deleted_ids: Array.isArray(obj.deleted_ids) ? obj.deleted_ids : [],
     updated_at: typeof obj.updated_at === 'string' ? obj.updated_at : new Date().toISOString(),
   };
@@ -184,6 +211,8 @@ export default {
           transcriptions?: TranscriptionRecord[];
           notes?: NoteRecord[];
           projects?: ProjectRecord[];
+          task_groups?: TaskGroupRecord[];
+          tasks?: TaskRecord[];
           delete_ids?: string[];
         };
 
@@ -203,6 +232,8 @@ export default {
           store.transcriptions = store.transcriptions.filter((t) => !deletedSet.has(t.id));
           store.notes = store.notes.filter((n) => !deletedSet.has(n.id));
           store.projects = store.projects.filter((p) => !deletedSet.has(p.id));
+          store.task_groups = (store.task_groups || []).filter((g) => !deletedSet.has(g.id));
+          store.tasks = (store.tasks || []).filter((t) => !deletedSet.has(t.id) && !deletedSet.has(t.group_id));
         }
 
         if (Array.isArray(body.transcriptions)) {
@@ -252,6 +283,43 @@ export default {
               });
             }
           }
+        }
+
+        if (Array.isArray(body.task_groups)) {
+          let groups = store.task_groups || [];
+          for (const g of body.task_groups) {
+            if (g?.id && g.name && !deletedSet.has(g.id)) {
+              groups = upsertById(groups, {
+                id: g.id,
+                name: g.name,
+                pinned: Boolean(g.pinned),
+                position: typeof g.position === 'number' ? g.position : 0,
+                sort_by: g.sort_by || 'manual',
+                created_at: g.created_at || new Date().toISOString(),
+                updated_at: g.updated_at || new Date().toISOString(),
+              });
+            }
+          }
+          store.task_groups = groups;
+        }
+
+        if (Array.isArray(body.tasks)) {
+          let tasks = store.tasks || [];
+          for (const t of body.tasks) {
+            if (t?.id && t.group_id && typeof t.title === 'string' && !deletedSet.has(t.id) && !deletedSet.has(t.group_id)) {
+              tasks = upsertById(tasks, {
+                id: t.id,
+                group_id: t.group_id,
+                title: t.title,
+                description: t.description || '',
+                completed: Boolean(t.completed),
+                position: typeof t.position === 'number' ? t.position : 0,
+                created_at: t.created_at || new Date().toISOString(),
+                updated_at: t.updated_at || new Date().toISOString(),
+              });
+            }
+          }
+          store.tasks = tasks;
         }
 
         store.deleted_ids = Array.from(deletedSet);

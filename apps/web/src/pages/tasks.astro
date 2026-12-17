@@ -1,0 +1,665 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Tasks Board — Local-First Drag & Drop Task Lists"
+  description="Organize tasks in draggable groups and card strips, pin priority lists, sort by custom order or date, and sync local-first across devices with Vpad."
+  activeNav="tasks"
+>
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+    <div>
+      <div class="inline-block px-2.5 py-1 rounded bg-signature-cyan text-ink text-xs font-mono font-bold uppercase tracking-wider mb-2 border-2 border-ink shadow-editorial-pop-sm">
+        Google Tasks Style Board
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">Tasks &amp; Groups</h1>
+      <p class="text-sm text-body mt-1 font-medium">
+        Create task groups, pin priority lists, and drag task strips within or across groups.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <input
+        id="tasks-search-input"
+        type="search"
+        placeholder="Filter tasks..."
+        class="px-3.5 py-2 rounded-xl bg-canvas-pure border-2 border-ink text-xs font-bold text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-signature-cyan w-44 sm:w-52 shadow-editorial-pop-sm"
+      />
+      <form id="new-group-form" class="flex items-center gap-2">
+        <input
+          id="new-group-input"
+          type="text"
+          placeholder="New group name..."
+          maxlength="60"
+          required
+          class="px-3.5 py-2 rounded-xl bg-canvas-pure border-2 border-ink text-xs font-bold text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-signature-yellow w-40 sm:w-48 shadow-editorial-pop-sm"
+        />
+        <button
+          type="submit"
+          class="px-4 py-2 rounded-xl bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition whitespace-nowrap"
+        >
+          + Group
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Board Grid -->
+  <div id="tasks-board" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
+    <div class="col-span-full py-12 text-center text-sm font-bold text-muted">
+      Loading your tasks board...
+    </div>
+  </div>
+
+  <!-- Edit Task Modal -->
+  <div id="task-edit-modal" class="fixed inset-0 z-50 hidden bg-ink/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-canvas-pure border-2 border-ink rounded-2xl shadow-editorial-pop max-w-lg w-full p-6">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <span class="px-2.5 py-1 rounded bg-signature-cyan text-ink text-[11px] font-mono font-bold uppercase border border-ink">
+          Edit Task
+        </span>
+        <button
+          id="close-task-modal-btn"
+          type="button"
+          class="w-8 h-8 rounded-lg border-2 border-ink bg-surface-soft hover:bg-signature-peach font-black text-ink flex items-center justify-center"
+          aria-label="Close modal"
+        >
+          ×
+        </button>
+      </div>
+
+      <form id="edit-task-form" class="space-y-4">
+        <input type="hidden" id="edit-task-id" />
+        <div>
+          <label for="edit-task-title" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Title</label>
+          <input
+            id="edit-task-title"
+            type="text"
+            required
+            maxlength="160"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-surface-soft border-2 border-ink text-sm font-bold text-ink focus:outline-none focus:ring-2 focus:ring-signature-cyan"
+          />
+        </div>
+        <div>
+          <label for="edit-task-desc" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Description</label>
+          <textarea
+            id="edit-task-desc"
+            rows="4"
+            placeholder="Add details, links, or notes for this task..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-surface-soft border-2 border-ink text-sm font-medium text-body focus:outline-none focus:ring-2 focus:ring-signature-cyan resize-y"
+          ></textarea>
+        </div>
+        <div>
+          <label for="edit-task-group" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1.5">Group</label>
+          <select
+            id="edit-task-group"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-surface-soft border-2 border-ink text-sm font-bold text-ink focus:outline-none focus:ring-2 focus:ring-signature-cyan"
+          ></select>
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <button
+            id="delete-task-modal-btn"
+            type="button"
+            class="px-4 py-2 rounded-xl bg-signature-peach hover:bg-signature-coral hover:text-white text-ink text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition"
+          >
+            Delete Task
+          </button>
+          <div class="flex items-center gap-2">
+            <button
+              id="cancel-task-modal-btn"
+              type="button"
+              class="px-4 py-2 rounded-xl bg-surface-soft hover:bg-canvas text-ink text-xs font-bold uppercase tracking-wider border-2 border-ink transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="px-5 py-2 rounded-xl bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    import {
+      getCachedTaskGroups,
+      getCachedTasks,
+      type CachedTask,
+      type CachedTaskGroup,
+      type TaskGroupSort,
+    } from '../lib/idb';
+    import {
+      deleteTaskGroupLocalFirst,
+      deleteTaskLocalFirst,
+      escapeHtml,
+      saveTaskGroupLocalFirst,
+      saveTaskGroupsBatchLocalFirst,
+      saveTaskLocalFirst,
+      saveTasksBatchLocalFirst,
+      syncWithCloud,
+    } from '../lib/cloud';
+
+    let groups: CachedTaskGroup[] = [];
+    let tasks: CachedTask[] = [];
+    let searchQuery = '';
+    let draggedTaskId: string | null = null;
+    let draggedGroupId: string | null = null;
+
+    const boardEl = document.getElementById('tasks-board')!;
+    const searchInput = document.getElementById('tasks-search-input') as HTMLInputElement;
+    const newGroupForm = document.getElementById('new-group-form') as HTMLFormElement;
+    const newGroupInput = document.getElementById('new-group-input') as HTMLInputElement;
+
+    const modalEl = document.getElementById('task-edit-modal')!;
+    const editForm = document.getElementById('edit-task-form') as HTMLFormElement;
+    const editIdEl = document.getElementById('edit-task-id') as HTMLInputElement;
+    const editTitleEl = document.getElementById('edit-task-title') as HTMLInputElement;
+    const editDescEl = document.getElementById('edit-task-desc') as HTMLTextAreaElement;
+    const editGroupEl = document.getElementById('edit-task-group') as HTMLSelectElement;
+
+    function sortTasksForGroup(group: CachedTaskGroup, list: CachedTask[]): CachedTask[] {
+      const sortBy = group.sort_by || 'manual';
+      const copy = [...list];
+      if (sortBy === 'recent') {
+        copy.sort((a, b) => b.created_at.localeCompare(a.created_at));
+      } else if (sortBy === 'oldest') {
+        copy.sort((a, b) => a.created_at.localeCompare(b.created_at));
+      } else if (sortBy === 'title') {
+        copy.sort((a, b) => a.title.localeCompare(b.title));
+      } else {
+        copy.sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at));
+      }
+      // Keep completed tasks grouped neatly at the bottom
+      copy.sort((a, b) => Number(Boolean(a.completed)) - Number(Boolean(b.completed)));
+      return copy;
+    }
+
+    function renderBoard() {
+      if (groups.length === 0) {
+        boardEl.innerHTML = `
+          <div class="col-span-full bg-canvas-pure border-2 border-ink rounded-2xl p-10 text-center shadow-editorial-pop">
+            <div class="text-lg font-display font-black text-ink">No task groups yet</div>
+            <p class="text-sm text-body mt-1">Create your first group above (like <strong>Today</strong>, <strong>Work</strong>, or <strong>Ideas</strong>) to start adding draggable tasks.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const q = searchQuery.trim().toLowerCase();
+
+      boardEl.innerHTML = groups
+        .map((g) => {
+          const groupTasks = sortTasksForGroup(
+            g,
+            tasks.filter((t) => {
+              if (t.group_id !== g.id) return false;
+              if (!q) return true;
+              return (
+                t.title.toLowerCase().includes(q) ||
+                (t.description || '').toLowerCase().includes(q)
+              );
+            })
+          );
+
+          const openCount = groupTasks.filter((t) => !t.completed).length;
+          const headerBg = g.pinned ? 'bg-signature-yellow' : 'bg-signature-cream';
+
+          const taskStripsHtml =
+            groupTasks.length === 0
+              ? `<div class="py-6 text-center text-xs font-bold text-muted border-2 border-dashed border-hairline-strong rounded-xl">Drop tasks here or add one below</div>`
+              : groupTasks
+                  .map(
+                    (t) => `
+                <div
+                  class="task-strip group flex items-start gap-2.5 p-3 rounded-xl border-2 border-ink ${t.completed ? 'bg-surface-soft/70 opacity-70' : 'bg-canvas-pure hover:bg-signature-cream'} shadow-editorial-pop-sm transition cursor-grab active:cursor-grabbing"
+                  draggable="true"
+                  data-task-id="${escapeHtml(t.id)}"
+                  data-group-id="${escapeHtml(g.id)}"
+                >
+                  <button
+                    type="button"
+                    class="task-toggle-btn mt-0.5 w-5 h-5 rounded-md border-2 border-ink flex items-center justify-center shrink-0 transition ${t.completed ? 'bg-signature-mint text-ink' : 'bg-canvas-pure hover:bg-signature-yellow'}"
+                    data-task-id="${escapeHtml(t.id)}"
+                    aria-label="Toggle task completion"
+                  >
+                    ${t.completed ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                  </button>
+                  <div class="task-open-btn flex-1 min-w-0 cursor-pointer" data-task-id="${escapeHtml(t.id)}">
+                    <div class="text-sm font-bold text-ink leading-snug break-words ${t.completed ? 'line-through text-muted' : ''}">
+                      ${escapeHtml(t.title)}
+                    </div>
+                    ${
+                      t.description
+                        ? `<p class="text-xs text-body mt-1 line-clamp-2 break-words">${escapeHtml(t.description)}</p>`
+                        : ''
+                    }
+                  </div>
+                  <span class="text-muted/70 text-xs font-mono select-none shrink-0 pt-0.5" title="Drag to reorder or move">⋮⋮</span>
+                </div>
+              `
+                  )
+                  .join('');
+
+          return `
+            <section
+              class="group-card bg-canvas-pure border-2 border-ink rounded-2xl shadow-editorial-pop overflow-hidden flex flex-col"
+              data-group-id="${escapeHtml(g.id)}"
+            >
+              <div
+                class="group-header ${headerBg} border-b-2 border-ink px-4 py-3 flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing"
+                draggable="true"
+                data-group-drag-id="${escapeHtml(g.id)}"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-ink/60 font-mono text-xs select-none" title="Drag group to reorder">⋮⋮</span>
+                  <h2 class="font-display font-black text-base text-ink truncate" title="${escapeHtml(g.name)}">
+                    ${escapeHtml(g.name)}
+                  </h2>
+                  <span class="px-1.5 py-0.5 rounded bg-canvas-pure border border-ink text-[10px] font-mono font-bold text-ink shrink-0">
+                    ${openCount}
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    class="group-pin-btn px-1.5 py-1 rounded-lg border border-ink text-xs font-bold ${g.pinned ? 'bg-ink text-white' : 'bg-canvas-pure hover:bg-signature-mint text-ink'}"
+                    data-group-id="${escapeHtml(g.id)}"
+                    title="${g.pinned ? 'Unpin group' : 'Pin group to front'}"
+                  >
+                    📌
+                  </button>
+                  <button
+                    type="button"
+                    class="group-rename-btn px-1.5 py-1 rounded-lg border border-ink bg-canvas-pure hover:bg-signature-cyan text-xs font-bold text-ink"
+                    data-group-id="${escapeHtml(g.id)}"
+                    title="Rename group"
+                  >
+                    ✎
+                  </button>
+                  <button
+                    type="button"
+                    class="group-delete-btn px-2 py-1 rounded-lg border border-ink bg-canvas-pure hover:bg-signature-coral hover:text-white text-xs font-black text-ink"
+                    data-group-id="${escapeHtml(g.id)}"
+                    title="Delete group"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+
+              <div class="px-4 py-2 bg-surface-soft border-b border-hairline flex items-center justify-between gap-2">
+                <span class="text-[11px] font-mono font-bold uppercase text-muted">Sort</span>
+                <select
+                  class="group-sort-select px-2 py-1 rounded-lg bg-canvas-pure border border-ink text-[11px] font-bold text-ink"
+                  data-group-id="${escapeHtml(g.id)}"
+                >
+                  <option value="manual" ${g.sort_by === 'manual' || !g.sort_by ? 'selected' : ''}>Manual Order (Drag)</option>
+                  <option value="recent" ${g.sort_by === 'recent' ? 'selected' : ''}>Newest First</option>
+                  <option value="oldest" ${g.sort_by === 'oldest' ? 'selected' : ''}>Oldest First</option>
+                  <option value="title" ${g.sort_by === 'title' ? 'selected' : ''}>Title (A–Z)</option>
+                </select>
+              </div>
+
+              <div
+                class="task-dropzone p-3.5 space-y-2.5 min-h-[120px]"
+                data-drop-group-id="${escapeHtml(g.id)}"
+              >
+                ${taskStripsHtml}
+              </div>
+
+              <form class="add-task-form p-3 border-t-2 border-ink bg-surface-soft space-y-2" data-group-id="${escapeHtml(g.id)}">
+                <div class="flex items-center gap-2">
+                  <input
+                    type="text"
+                    name="title"
+                    placeholder="+ Add a task..."
+                    required
+                    maxlength="160"
+                    class="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-canvas-pure border-2 border-ink text-xs font-bold text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-signature-cyan"
+                  />
+                  <button
+                    type="submit"
+                    class="px-3 py-1.5 rounded-xl bg-ink hover:bg-black text-white text-xs font-bold uppercase border-2 border-ink shadow-editorial-pop-sm transition shrink-0"
+                  >
+                    Add
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  name="description"
+                  placeholder="Optional description..."
+                  maxlength="400"
+                  class="w-full px-3 py-1 rounded-lg bg-canvas-pure/80 border border-hairline-strong text-[11px] font-medium text-body placeholder:text-muted focus:outline-none focus:border-ink"
+                />
+              </form>
+            </section>
+          `;
+        })
+        .join('');
+
+      bindBoardEvents();
+    }
+
+    function bindBoardEvents() {
+      // Toggle completion
+      boardEl.querySelectorAll<HTMLButtonElement>('.task-toggle-btn').forEach((btn) => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.taskId!;
+          const task = tasks.find((t) => t.id === id);
+          if (!task) return;
+          const updated = await saveTaskLocalFirst({ ...task, completed: !task.completed });
+          tasks = tasks.map((t) => (t.id === id ? updated : t));
+          renderBoard();
+        });
+      });
+
+      // Open task modal
+      boardEl.querySelectorAll<HTMLElement>('.task-open-btn').forEach((el) => {
+        el.addEventListener('click', () => {
+          const id = el.dataset.taskId!;
+          const task = tasks.find((t) => t.id === id);
+          if (!task) return;
+          editIdEl.value = task.id;
+          editTitleEl.value = task.title;
+          editDescEl.value = task.description || '';
+          editGroupEl.innerHTML = groups
+            .map((g) => `<option value="${escapeHtml(g.id)}" ${g.id === task.group_id ? 'selected' : ''}>${escapeHtml(g.name)}</option>`)
+            .join('');
+          modalEl.classList.remove('hidden');
+        });
+      });
+
+      // Add task inside group
+      boardEl.querySelectorAll<HTMLFormElement>('.add-task-form').forEach((form) => {
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const groupId = form.dataset.groupId!;
+          const titleInput = form.querySelector<HTMLInputElement>('input[name="title"]')!;
+          const descInput = form.querySelector<HTMLInputElement>('input[name="description"]')!;
+          const title = titleInput.value.trim();
+          if (!title) return;
+          const groupTasks = tasks.filter((t) => t.group_id === groupId);
+          const minPos = groupTasks.length ? Math.min(...groupTasks.map((t) => t.position)) - 1 : 0;
+          const created = await saveTaskLocalFirst({
+            group_id: groupId,
+            title,
+            description: descInput.value.trim(),
+            position: minPos,
+          });
+          tasks = [created, ...tasks];
+          renderBoard();
+        });
+      });
+
+      // Pin group
+      boardEl.querySelectorAll<HTMLButtonElement>('.group-pin-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const gid = btn.dataset.groupId!;
+          const g = groups.find((x) => x.id === gid);
+          if (!g) return;
+          const updated = await saveTaskGroupLocalFirst({ ...g, pinned: !g.pinned });
+          groups = groups.map((x) => (x.id === gid ? updated : x)).sort(sortGroupsComparator);
+          renderBoard();
+        });
+      });
+
+      // Rename group
+      boardEl.querySelectorAll<HTMLButtonElement>('.group-rename-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const gid = btn.dataset.groupId!;
+          const g = groups.find((x) => x.id === gid);
+          if (!g) return;
+          const nextName = window.prompt('Rename group:', g.name)?.trim();
+          if (!nextName || nextName === g.name) return;
+          const updated = await saveTaskGroupLocalFirst({ ...g, name: nextName });
+          groups = groups.map((x) => (x.id === gid ? updated : x));
+          renderBoard();
+        });
+      });
+
+      // Delete group
+      boardEl.querySelectorAll<HTMLButtonElement>('.group-delete-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const gid = btn.dataset.groupId!;
+          const g = groups.find((x) => x.id === gid);
+          if (!g) return;
+          const count = tasks.filter((t) => t.group_id === gid).length;
+          const msg = count > 0 ? `Delete "${g.name}" and its ${count} task(s)?` : `Delete "${g.name}"?`;
+          if (!window.confirm(msg)) return;
+          await deleteTaskGroupLocalFirst(gid);
+          groups = groups.filter((x) => x.id !== gid);
+          tasks = tasks.filter((t) => t.group_id !== gid);
+          renderBoard();
+        });
+      });
+
+      // Group sort change
+      boardEl.querySelectorAll<HTMLSelectElement>('.group-sort-select').forEach((sel) => {
+        sel.addEventListener('change', async () => {
+          const gid = sel.dataset.groupId!;
+          const g = groups.find((x) => x.id === gid);
+          if (!g) return;
+          const updated = await saveTaskGroupLocalFirst({
+            ...g,
+            sort_by: sel.value as TaskGroupSort,
+          });
+          groups = groups.map((x) => (x.id === gid ? updated : x));
+          renderBoard();
+        });
+      });
+
+      // Task Drag & Drop (intra-group & cross-group)
+      boardEl.querySelectorAll<HTMLElement>('.task-strip').forEach((strip) => {
+        strip.addEventListener('dragstart', (e) => {
+          draggedTaskId = strip.dataset.taskId || null;
+          draggedGroupId = null;
+          strip.classList.add('opacity-50');
+          e.dataTransfer?.setData('text/plain', draggedTaskId || '');
+        });
+        strip.addEventListener('dragend', () => {
+          strip.classList.remove('opacity-50');
+          draggedTaskId = null;
+        });
+        strip.addEventListener('dragover', (e) => {
+          if (!draggedTaskId || draggedTaskId === strip.dataset.taskId) return;
+          e.preventDefault();
+          strip.classList.add('ring-2', 'ring-signature-coral');
+        });
+        strip.addEventListener('dragleave', () => {
+          strip.classList.remove('ring-2', 'ring-signature-coral');
+        });
+        strip.addEventListener('drop', async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          strip.classList.remove('ring-2', 'ring-signature-coral');
+          if (!draggedTaskId) return;
+          const targetTaskId = strip.dataset.taskId!;
+          const targetGroupId = strip.dataset.groupId!;
+          if (draggedTaskId === targetTaskId) return;
+          await moveTaskRelative(draggedTaskId, targetGroupId, targetTaskId);
+        });
+      });
+
+      // Drop onto empty group zone
+      boardEl.querySelectorAll<HTMLElement>('.task-dropzone').forEach((zone) => {
+        zone.addEventListener('dragover', (e) => {
+          if (!draggedTaskId) return;
+          e.preventDefault();
+          zone.classList.add('bg-signature-cyan/15');
+        });
+        zone.addEventListener('dragleave', () => {
+          zone.classList.remove('bg-signature-cyan/15');
+        });
+        zone.addEventListener('drop', async (e) => {
+          e.preventDefault();
+          zone.classList.remove('bg-signature-cyan/15');
+          if (!draggedTaskId) return;
+          const targetGroupId = zone.dataset.dropGroupId!;
+          await moveTaskRelative(draggedTaskId, targetGroupId, null);
+        });
+      });
+
+      // Group Drag & Drop Reorder
+      boardEl.querySelectorAll<HTMLElement>('.group-header').forEach((hdr) => {
+        hdr.addEventListener('dragstart', (e) => {
+          draggedGroupId = hdr.dataset.groupDragId || null;
+          draggedTaskId = null;
+          e.dataTransfer?.setData('text/plain', draggedGroupId || '');
+        });
+        hdr.addEventListener('dragend', () => {
+          draggedGroupId = null;
+        });
+      });
+
+      boardEl.querySelectorAll<HTMLElement>('.group-card').forEach((card) => {
+        card.addEventListener('dragover', (e) => {
+          if (!draggedGroupId || draggedGroupId === card.dataset.groupId) return;
+          e.preventDefault();
+          card.classList.add('ring-2', 'ring-signature-yellow');
+        });
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('ring-2', 'ring-signature-yellow');
+        });
+        card.addEventListener('drop', async (e) => {
+          if (!draggedGroupId) return;
+          e.preventDefault();
+          card.classList.remove('ring-2', 'ring-signature-yellow');
+          const targetId = card.dataset.groupId!;
+          if (draggedGroupId === targetId) return;
+          await reorderGroups(draggedGroupId, targetId);
+        });
+      });
+    }
+
+    function sortGroupsComparator(a: CachedTaskGroup, b: CachedTaskGroup): number {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+      if (a.position !== b.position) return a.position - b.position;
+      return a.created_at.localeCompare(b.created_at);
+    }
+
+    async function moveTaskRelative(taskId: string, targetGroupId: string, beforeTaskId: string | null) {
+      const moving = tasks.find((t) => t.id === taskId);
+      if (!moving) return;
+
+      const targetGroup = groups.find((g) => g.id === targetGroupId);
+      if (targetGroup && targetGroup.sort_by !== 'manual') {
+        const updatedGroup = await saveTaskGroupLocalFirst({ ...targetGroup, sort_by: 'manual' });
+        groups = groups.map((g) => (g.id === targetGroupId ? updatedGroup : g));
+      }
+
+      const targetList = sortTasksForGroup(
+        targetGroup || { id: targetGroupId, name: '', position: 0, created_at: '', updated_at: '', sync_status: 'pending', sort_by: 'manual' },
+        tasks.filter((t) => t.group_id === targetGroupId && t.id !== taskId)
+      );
+
+      const movedTask: CachedTask = { ...moving, group_id: targetGroupId };
+      if (beforeTaskId) {
+        const idx = targetList.findIndex((t) => t.id === beforeTaskId);
+        if (idx >= 0) {
+          targetList.splice(idx, 0, movedTask);
+        } else {
+          targetList.push(movedTask);
+        }
+      } else {
+        targetList.push(movedTask);
+      }
+
+      const reindexed = targetList.map((t, idx) => ({ ...t, position: idx }));
+      const reindexedMap = new Map(reindexed.map((t) => [t.id, t]));
+      tasks = tasks.map((t) => reindexedMap.get(t.id) || t);
+      renderBoard();
+      await saveTasksBatchLocalFirst(reindexed);
+    }
+
+    async function reorderGroups(sourceId: string, targetId: string) {
+      const list = [...groups];
+      const fromIdx = list.findIndex((g) => g.id === sourceId);
+      const toIdx = list.findIndex((g) => g.id === targetId);
+      if (fromIdx < 0 || toIdx < 0) return;
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      groups = list.map((g, idx) => ({ ...g, position: idx })).sort(sortGroupsComparator);
+      renderBoard();
+      await saveTaskGroupsBatchLocalFirst(groups);
+    }
+
+    newGroupForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = newGroupInput.value.trim();
+      if (!name) return;
+      const nextPos = groups.length ? Math.max(...groups.map((g) => g.position)) + 1 : 0;
+      const created = await saveTaskGroupLocalFirst({ name, position: nextPos });
+      groups = [...groups, created].sort(sortGroupsComparator);
+      newGroupInput.value = '';
+      renderBoard();
+    });
+
+    searchInput.addEventListener('input', () => {
+      searchQuery = searchInput.value;
+      renderBoard();
+    });
+
+    document.getElementById('close-task-modal-btn')?.addEventListener('click', () => modalEl.classList.add('hidden'));
+    document.getElementById('cancel-task-modal-btn')?.addEventListener('click', () => modalEl.classList.add('hidden'));
+
+    editForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = editIdEl.value;
+      const existing = tasks.find((t) => t.id === id);
+      if (!existing) return;
+      const updated = await saveTaskLocalFirst({
+        ...existing,
+        title: editTitleEl.value.trim() || existing.title,
+        description: editDescEl.value.trim(),
+        group_id: editGroupEl.value || existing.group_id,
+      });
+      tasks = tasks.map((t) => (t.id === id ? updated : t));
+      modalEl.classList.add('hidden');
+      renderBoard();
+    });
+
+    document.getElementById('delete-task-modal-btn')?.addEventListener('click', async () => {
+      const id = editIdEl.value;
+      if (!id) return;
+      await deleteTaskLocalFirst(id);
+      tasks = tasks.filter((t) => t.id !== id);
+      modalEl.classList.add('hidden');
+      renderBoard();
+    });
+
+    async function init() {
+      groups = await getCachedTaskGroups();
+      tasks = await getCachedTasks();
+
+      if (groups.length === 0) {
+        const synced = await syncWithCloud();
+        if (synced) {
+          groups = await getCachedTaskGroups();
+          tasks = await getCachedTasks();
+        }
+      } else {
+        void syncWithCloud().then(async (ok) => {
+          if (ok) {
+            groups = await getCachedTaskGroups();
+            tasks = await getCachedTasks();
+            renderBoard();
+          }
+        });
+      }
+
+      if (groups.length === 0) {
+        const starter = await saveTaskGroupLocalFirst({ name: 'My Tasks', position: 0 });
+        groups = [starter];
+      }
+
+      renderBoard();
+    }
+
+    init();
+  </script>
+</Base>

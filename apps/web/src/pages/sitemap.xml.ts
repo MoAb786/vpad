@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 
 const PAGES = [
   '/',
+  '/tasks/',
   '/history/',
   '/notes/',
   '/projects/',
