@@ -1,9 +1,18 @@
 ---
 export interface Props {
   title?: string;
-  activeNav?: 'dashboard' | 'history' | 'notes' | 'projects' | 'settings';
+  description?: string;
+  activeNav?: 'dashboard' | 'history' | 'notes' | 'projects' | 'settings' | 'about' | 'privacy' | 'terms' | 'contact';
 }
-const { title = 'Vpad', activeNav = 'dashboard' } = Astro.props;
+const {
+  title = 'Vpad',
+  description = 'Vpad is a local-first, offline-capable voice dictation and notes app powered by Whisper, with instant text injection and optional encrypted cloud sync.',
+  activeNav = 'dashboard',
+} = Astro.props;
+
+const siteUrl = Astro.site?.toString().replace(/\/$/, '') || 'https://vpad.moab.workers.dev';
+const canonicalUrl = `${siteUrl}${Astro.url.pathname}`;
+const fullTitle = `${title} — Vpad`;
 ---
 <!DOCTYPE html>
 <html lang="en" class="h-full antialiased">
@@ -11,10 +20,39 @@ const { title = 'Vpad', activeNav = 'dashboard' } = Astro.props;
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#181d26" />
+  <meta name="description" content={description} />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href={canonicalUrl} />
+
+  <!-- OpenGraph / LinkedIn / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Vpad" />
+  <meta property="og:title" content={fullTitle} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonicalUrl} />
+  <meta property="og:image" content={`${siteUrl}/icons/icon.svg`} />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content={fullTitle} />
+  <meta name="twitter:description" content={description} />
+
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
   <link rel="apple-touch-icon" href="/icons/icon.svg" />
-  <title>{title} — Vpad</title>
+  <title>{fullTitle}</title>
+  {activeNav === 'dashboard' && (
+    <script type="application/ld+json" set:html={JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Vpad',
+      applicationCategory: 'ProductivityApplication',
+      operatingSystem: 'Linux, macOS, Windows, Web',
+      description,
+      url: siteUrl,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    })} />
+  )}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -123,12 +161,13 @@ const { title = 'Vpad', activeNav = 'dashboard' } = Astro.props;
         <span class="text-hairline-strong font-bold">|</span>
         <span class="text-ink font-medium">Local transcription → Instant text injection → Cloudflare KV sync</span>
       </div>
-      <div class="flex items-center gap-4 text-ink font-semibold">
-        <span class="flex items-center gap-1.5">
-          <kbd class="font-mono bg-signature-yellow border-2 border-ink px-1.5 py-0.5 rounded text-[11px] text-ink shadow-editorial-pop-sm font-bold">Ctrl</kbd> + <kbd class="font-mono bg-signature-yellow border-2 border-ink px-1.5 py-0.5 rounded text-[11px] text-ink shadow-editorial-pop-sm font-bold">Space</kbd> to Dictate
-        </span>
+      <div class="flex flex-wrap items-center justify-center gap-4 text-ink font-semibold">
+        <a href="/about" class="hover:text-signature-coral transition font-bold">About</a>
+        <a href="/privacy" class="hover:text-signature-coral transition font-bold">Privacy</a>
+        <a href="/terms" class="hover:text-signature-coral transition font-bold">Terms</a>
+        <a href="/contact" class="hover:text-signature-coral transition font-bold">Contact</a>
         <span class="text-hairline-strong">·</span>
-        <a href="/settings" class="hover:text-signature-coral transition underline font-bold">Configure Agent</a>
+        <a href="/settings" class="hover:text-signature-coral transition underline font-bold">Settings</a>
       </div>
     </div>
   </footer>

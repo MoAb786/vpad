@@ -1,0 +1,42 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="About"
+  description="Learn about Vpad — an open-source, local-first voice dictation and notes tool built for privacy and speed."
+  activeNav="about"
+>
+  <div class="max-w-3xl mx-auto space-y-6">
+    <div class="border-b-2 border-hairline-soft pb-6">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded bg-signature-yellow text-ink text-xs font-mono font-bold uppercase tracking-wider mb-2 border border-ink shadow-editorial-pop-sm">
+        Open Source · Local-First
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">About Vpad</h1>
+      <p class="text-body text-base mt-1.5 font-normal">Fast, private voice dictation that types directly into any application.</p>
+    </div>
+
+    <div class="p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop space-y-4 text-sm text-ink leading-relaxed">
+      <h2 class="text-xl font-display font-black">Why Vpad Exists</h2>
+      <p>
+        Most voice dictation tools stream every word you speak to remote servers and lock your transcripts behind subscriptions.
+        <strong>Vpad</strong> runs speech recognition locally on your machine using <code class="font-mono bg-signature-cream px-1.5 py-0.5 rounded border border-ink text-xs">faster-whisper</code>,
+        cleans up filler words and self-corrections offline, and injects text directly into your active window.
+      </p>
+      <h2 class="text-xl font-display font-black pt-2">Core Principles</h2>
+      <ul class="list-disc pl-5 space-y-1.5 font-medium">
+        <li><strong>Offline &amp; Private by Default:</strong> Dictation works with zero internet connection.</li>
+        <li><strong>Local-First Storage:</strong> Transcripts and notes are saved in local SQLite and browser IndexedDB first.</li>
+        <li><strong>Optional Cross-Device Sync:</strong> Sync across desktop and mobile only when you configure a Sync Key.</li>
+        <li><strong>Open Source (MIT):</strong> Inspect, modify, and self-host every component.</li>
+      </ul>
+      <div class="pt-4 flex flex-wrap gap-3">
+        <a href="https://github.com/MoAb786/vpad" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm transition">
+          View on GitHub →
+        </a>
+        <a href="/settings" class="px-5 py-2.5 bg-signature-mint hover:brightness-95 text-ink text-xs font-bold uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm transition">
+          Desktop Setup
+        </a>
+      </div>
+    </div>
+  </div>
+</Base>

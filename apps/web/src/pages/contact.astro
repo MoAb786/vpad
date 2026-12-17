@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Contact"
+  description="Get help, report bugs, or contribute to Vpad on GitHub."
+  activeNav="contact"
+>
+  <div class="max-w-3xl mx-auto space-y-6">
+    <div class="border-b-2 border-hairline-soft pb-6">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded bg-signature-lilac text-ink text-xs font-mono font-bold uppercase tracking-wider mb-2 border border-ink shadow-editorial-pop-sm">
+        Community &amp; Support
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">Contact Vpad</h1>
+      <p class="text-body text-base mt-1.5 font-normal">Questions, bug reports, feature ideas, or open-source contributions</p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+      <a
+        href="https://github.com/MoAb786/vpad/issues"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="p-6 border-2 border-ink bg-signature-cream hover:bg-signature-yellow/40 rounded-2xl shadow-editorial-pop transition block"
+      >
+        <div class="text-xs font-mono font-black uppercase text-ink mb-2">Bug Reports &amp; Features</div>
+        <h2 class="text-xl font-display font-black text-ink">GitHub Issues →</h2>
+        <p class="text-xs text-muted mt-2 leading-relaxed font-medium">
+          Found a bug in the desktop agent or web PWA? Open an issue or submit a pull request on GitHub.
+        </p>
+      </a>
+
+      <a
+        href="https://github.com/MoAb786/vpad"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="p-6 border-2 border-ink bg-signature-mint/50 hover:bg-signature-mint rounded-2xl shadow-editorial-pop transition block"
+      >
+        <div class="text-xs font-mono font-black uppercase text-ink mb-2">Source Code</div>
+        <h2 class="text-xl font-display font-black text-ink">GitHub Repository →</h2>
+        <p class="text-xs text-muted mt-2 leading-relaxed font-medium">
+          Explore the codebase, self-host your own Cloudflare Worker, or contribute translations and tools.
+        </p>
+      </a>
+    </div>
+  </div>
+</Base>

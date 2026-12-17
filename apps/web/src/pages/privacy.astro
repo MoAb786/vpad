@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Privacy Policy"
+  description="Vpad Privacy Policy — local-first offline speech-to-text with zero tracking and optional user-controlled sync."
+  activeNav="privacy"
+>
+  <div class="max-w-3xl mx-auto space-y-6">
+    <div class="border-b-2 border-hairline-soft pb-6">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded bg-signature-mint text-ink text-xs font-mono font-bold uppercase tracking-wider mb-2 border border-ink shadow-editorial-pop-sm">
+        Privacy-First
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">Privacy Policy</h1>
+      <p class="text-body text-base mt-1.5 font-normal">Your voice stays on your device. No analytics, no ads, no third-party tracking.</p>
+    </div>
+
+    <div class="p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop space-y-5 text-sm text-ink leading-relaxed">
+      <div>
+        <h2 class="text-lg font-display font-black">1. Local Speech Recognition</h2>
+        <p class="mt-1">
+          By default, Vpad processes all microphone audio locally on your computer using <code class="font-mono bg-surface-soft px-1 rounded">faster-whisper</code>.
+          Audio is never uploaded for transcription unless you explicitly configure an external STT provider (such as Groq or OpenAI) in your local <code class="font-mono bg-surface-soft px-1 rounded">.env</code>.
+        </p>
+      </div>
+      <div>
+        <h2 class="text-lg font-display font-black">2. Local Storage (SQLite &amp; IndexedDB)</h2>
+        <p class="mt-1">
+          Dictations, notes, and workspaces are stored locally on your machine (<code class="font-mono bg-surface-soft px-1 rounded">~/.local/share/vpad/vpad.db</code>) and in your browser's IndexedDB cache.
+        </p>
+      </div>
+      <div>
+        <h2 class="text-lg font-display font-black">3. Optional Cloud Sync</h2>
+        <p class="mt-1">
+          If you choose to enable cloud sync with a Sync Key, only your saved text transcripts, notes, projects, and optional voice-note clips are synced to the configured Cloudflare Workers KV namespace so you can access them on other devices.
+        </p>
+      </div>
+      <div>
+        <h2 class="text-lg font-display font-black">4. Retention &amp; Deletion</h2>
+        <p class="mt-1">
+          You can delete individual items or clear your entire archive at any time. Online sync configurations enforce automatic transcription retention (7 or 14 days) in Settings.
+        </p>
+      </div>
+    </div>
+  </div>
+</Base>

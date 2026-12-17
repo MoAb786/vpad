@@ -1,0 +1,39 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Terms of Use"
+  description="Terms of Use for Vpad open-source voice dictation and notes application."
+  activeNav="terms"
+>
+  <div class="max-w-3xl mx-auto space-y-6">
+    <div class="border-b-2 border-hairline-soft pb-6">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded bg-signature-peach text-ink text-xs font-mono font-bold uppercase tracking-wider mb-2 border border-ink shadow-editorial-pop-sm">
+        MIT License
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">Terms of Use</h1>
+      <p class="text-body text-base mt-1.5 font-normal">Simple, transparent terms for using Vpad and its optional hosted sync.</p>
+    </div>
+
+    <div class="p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop space-y-5 text-sm text-ink leading-relaxed">
+      <div>
+        <h2 class="text-lg font-display font-black">1. Open-Source License</h2>
+        <p class="mt-1">
+          Vpad is provided under the MIT License. You are free to use, modify, and self-host the software for personal or commercial use.
+        </p>
+      </div>
+      <div>
+        <h2 class="text-lg font-display font-black">2. As-Is Warranty</h2>
+        <p class="mt-1">
+          The software and hosted web client are provided "as is", without warranty of any kind. Always keep backups of critical notes.
+        </p>
+      </div>
+      <div>
+        <h2 class="text-lg font-display font-black">3. Hosted Sync Fair Use</h2>
+        <p class="mt-1">
+          Hosted sync endpoints are intended for personal dictation and note synchronization. Automated abuse, excessive storage consumption, or illegal content is prohibited and may be pruned or rate-limited.
+        </p>
+      </div>
+    </div>
+  </div>
+</Base>
