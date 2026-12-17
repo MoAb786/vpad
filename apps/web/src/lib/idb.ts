@@ -70,6 +70,15 @@ export interface CachedTask {
   sync_status: 'synced' | 'pending';
 }
 
+export interface CachedDictionary {
+  id: string; // singleton 'default'
+  vocabulary: string[];
+  replacements: Record<string, string>;
+  snippets: Record<string, string>;
+  updated_at: string;
+  sync_status: 'synced' | 'pending';
+}
+
 let _db: IDBPDatabase | null = null;
 
 export async function getDB(): Promise<IDBPDatabase> {
@@ -77,7 +86,7 @@ export async function getDB(): Promise<IDBPDatabase> {
     throw new Error('IndexedDB is only accessible in browser environments');
   }
   if (_db) return _db;
-  _db = await openDB('vpad', 4, {
+  _db = await openDB('vpad', 5, {
     upgrade(db) {
       if (!db.objectStoreNames.contains('transcriptions')) {
         const ts = db.createObjectStore('transcriptions', { keyPath: 'id' });
@@ -101,6 +110,9 @@ export async function getDB(): Promise<IDBPDatabase> {
       if (!db.objectStoreNames.contains('tasks')) {
         const tks = db.createObjectStore('tasks', { keyPath: 'id' });
         tks.createIndex('group_id', 'group_id');
+      }
+      if (!db.objectStoreNames.contains('dictionary')) {
+        db.createObjectStore('dictionary', { keyPath: 'id' });
       }
     },
   });
@@ -244,6 +256,16 @@ export async function deleteCachedTask(id: string): Promise<void> {
   await db.delete('tasks', id);
 }
 
+export async function cacheDictionary(dict: CachedDictionary): Promise<void> {
+  const db = await getDB();
+  await db.put('dictionary', dict);
+}
+
+export async function getCachedDictionary(): Promise<CachedDictionary | undefined> {
+  const db = await getDB();
+  return (await db.get('dictionary', 'default')) as CachedDictionary | undefined;
+}
+
 export async function clearAllCaches(): Promise<void> {
   const db = await getDB();
   await db.clear('transcriptions');
@@ -252,4 +274,5 @@ export async function clearAllCaches(): Promise<void> {
   await db.clear('audio_blobs');
   await db.clear('task_groups');
   await db.clear('tasks');
+  await db.clear('dictionary');
 }

@@ -1,0 +1,389 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Dictionary & Voice Snippets — Custom Speech Vocabulary & Text Expander"
+  description="Manage custom speech-to-text vocabulary, word replacements, and voice snippets for Vpad. Sync across devices or export dictionary.json for desktop."
+  activeNav="snippets"
+>
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+    <div>
+      <div class="inline-block px-2.5 py-1 rounded bg-signature-yellow text-ink text-xs font-mono font-bold uppercase tracking-wider mb-2 border-2 border-ink shadow-editorial-pop-sm">
+        Speech Vocabulary &amp; Text Expander
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">Snippets &amp; Dictionary</h1>
+      <p class="text-sm text-body mt-1 font-medium">
+        Teach Vpad your custom terms, fix recurring mishearings, and expand short voice triggers into full text.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <label class="px-4 py-2 rounded-xl bg-canvas-pure hover:bg-surface-soft text-ink text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition cursor-pointer">
+        Import JSON
+        <input id="import-dict-input" type="file" accept="application/json,.json" class="hidden" />
+      </label>
+      <button
+        id="export-dict-btn"
+        type="button"
+        class="px-4 py-2 rounded-xl bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition"
+      >
+        Export dictionary.json
+      </button>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+    <!-- Voice Snippets -->
+    <section class="bg-canvas-pure border-2 border-ink rounded-2xl shadow-editorial-pop overflow-hidden flex flex-col">
+      <div class="bg-signature-mint border-b-2 border-ink px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h2 class="font-display font-black text-lg text-ink">Voice Snippets</h2>
+          <p class="text-xs text-ink/80 font-medium">Say a short trigger phrase to insert a full block of text.</p>
+        </div>
+        <span id="snippets-count" class="px-2 py-0.5 rounded bg-canvas-pure border border-ink text-xs font-mono font-bold text-ink">0</span>
+      </div>
+
+      <form id="add-snippet-form" class="p-4 bg-surface-soft border-b-2 border-ink space-y-2.5">
+        <input
+          id="snippet-trigger-input"
+          type="text"
+          placeholder='Trigger phrase (e.g. "my email" or "meeting template")'
+          required
+          maxlength="120"
+          class="w-full px-3.5 py-2 rounded-xl bg-canvas-pure border-2 border-ink text-xs font-bold text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-signature-mint"
+        />
+        <textarea
+          id="snippet-value-input"
+          rows="2"
+          placeholder="Expanded text (supports multi-line)..."
+          required
+          class="w-full px-3.5 py-2 rounded-xl bg-canvas-pure border-2 border-ink text-xs font-medium text-body placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-signature-mint resize-y"
+        ></textarea>
+        <button
+          type="submit"
+          class="px-4 py-2 rounded-xl bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition"
+        >
+          + Add Snippet
+        </button>
+      </form>
+
+      <div id="snippets-list" class="p-4 space-y-2.5 max-h-80 overflow-y-auto">
+        <div class="text-xs font-bold text-muted text-center py-6">Loading snippets...</div>
+      </div>
+    </section>
+
+    <!-- Word Replacements -->
+    <section class="bg-canvas-pure border-2 border-ink rounded-2xl shadow-editorial-pop overflow-hidden flex flex-col">
+      <div class="bg-signature-peach border-b-2 border-ink px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h2 class="font-display font-black text-lg text-ink">Word Replacements</h2>
+          <p class="text-xs text-ink/80 font-medium">Auto-correct words Whisper often splits or misspells.</p>
+        </div>
+        <span id="replacements-count" class="px-2 py-0.5 rounded bg-canvas-pure border border-ink text-xs font-mono font-bold text-ink">0</span>
+      </div>
+
+      <form id="add-replacement-form" class="p-4 bg-surface-soft border-b-2 border-ink flex flex-col sm:flex-row gap-2">
+        <input
+          id="rep-from-input"
+          type="text"
+          placeholder='Heard as (e.g. "v pad")'
+          required
+          maxlength="80"
+          class="flex-1 px-3.5 py-2 rounded-xl bg-canvas-pure border-2 border-ink text-xs font-bold text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-signature-peach"
+        />
+        <input
+          id="rep-to-input"
+          type="text"
+          placeholder='Replace with (e.g. "Vpad")'
+          required
+          maxlength="80"
+          class="flex-1 px-3.5 py-2 rounded-xl bg-canvas-pure border-2 border-ink text-xs font-bold text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-signature-peach"
+        />
+        <button
+          type="submit"
+          class="px-4 py-2 rounded-xl bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition shrink-0"
+        >
+          + Add
+        </button>
+      </form>
+
+      <div id="replacements-list" class="p-4 space-y-2 max-h-80 overflow-y-auto">
+        <div class="text-xs font-bold text-muted text-center py-6">Loading replacements...</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Custom Vocabulary -->
+  <section class="bg-canvas-pure border-2 border-ink rounded-2xl shadow-editorial-pop overflow-hidden mb-8">
+    <div class="bg-signature-lilac border-b-2 border-ink px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <h2 class="font-display font-black text-lg text-ink">Custom Vocabulary</h2>
+        <p class="text-xs text-ink/80 font-medium">Names, brands, and technical terms injected into Whisper's initial prompt.</p>
+      </div>
+      <form id="add-vocab-form" class="flex items-center gap-2">
+        <input
+          id="vocab-input"
+          type="text"
+          placeholder="Add term (e.g. FastAPI)"
+          required
+          maxlength="60"
+          class="px-3.5 py-1.5 rounded-xl bg-canvas-pure border-2 border-ink text-xs font-bold text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-signature-yellow w-48"
+        />
+        <button
+          type="submit"
+          class="px-3.5 py-1.5 rounded-xl bg-ink hover:bg-black text-white text-xs font-bold uppercase border-2 border-ink shadow-editorial-pop-sm transition"
+        >
+          + Term
+        </button>
+      </form>
+    </div>
+
+    <div id="vocab-list" class="p-5 flex flex-wrap gap-2">
+      <div class="text-xs font-bold text-muted">Loading vocabulary...</div>
+    </div>
+  </section>
+
+  <!-- Live Tester -->
+  <section class="bg-signature-cream border-2 border-ink rounded-2xl shadow-editorial-pop p-5 sm:p-6">
+    <div class="flex items-center justify-between gap-3 mb-3">
+      <div>
+        <h2 class="font-display font-black text-lg text-ink">Live Expansion Tester</h2>
+        <p class="text-xs text-body font-medium">Test how your snippets and replacements transform dictated text.</p>
+      </div>
+      <button
+        id="test-dict-btn"
+        type="button"
+        class="px-4 py-2 rounded-xl bg-signature-yellow hover:bg-signature-coral hover:text-white text-ink text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition"
+      >
+        Apply Transforms
+      </button>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <textarea
+        id="test-dict-input"
+        rows="3"
+        placeholder='Try typing: "Send this via v pad to my email"'
+        class="w-full px-3.5 py-2.5 rounded-xl bg-canvas-pure border-2 border-ink text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-signature-yellow"
+      ></textarea>
+      <div
+        id="test-dict-output"
+        class="w-full px-3.5 py-2.5 rounded-xl bg-surface-soft border-2 border-ink text-sm font-bold text-ink whitespace-pre-wrap min-h-[84px]"
+      >Output will appear here...</div>
+    </div>
+  </section>
+
+  <script>
+    import { getCachedDictionary, type CachedDictionary } from '../lib/idb';
+    import {
+      applyDictionaryToText,
+      escapeHtml,
+      getDefaultDictionary,
+      saveDictionaryLocalFirst,
+      syncWithCloud,
+    } from '../lib/cloud';
+
+    let dict: CachedDictionary = getDefaultDictionary();
+
+    const snippetsListEl = document.getElementById('snippets-list')!;
+    const replacementsListEl = document.getElementById('replacements-list')!;
+    const vocabListEl = document.getElementById('vocab-list')!;
+    const snippetsCountEl = document.getElementById('snippets-count')!;
+    const replacementsCountEl = document.getElementById('replacements-count')!;
+
+    function render() {
+      const snippetEntries = Object.entries(dict.snippets || {});
+      snippetsCountEl.textContent = String(snippetEntries.length);
+      snippetsListEl.innerHTML =
+        snippetEntries.length === 0
+          ? `<div class="text-xs font-bold text-muted text-center py-6">No voice snippets yet. Add one above!</div>`
+          : snippetEntries
+              .map(
+                ([k, v]) => `
+            <div class="p-3 rounded-xl border-2 border-ink bg-surface-soft flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="inline-block px-2 py-0.5 rounded bg-signature-yellow border border-ink text-[11px] font-mono font-bold text-ink mb-1">
+                  "${escapeHtml(k)}"
+                </div>
+                <div class="text-xs font-medium text-body whitespace-pre-wrap break-words">${escapeHtml(v)}</div>
+              </div>
+              <button
+                type="button"
+                class="del-snippet-btn px-2 py-1 rounded-lg border border-ink bg-canvas-pure hover:bg-signature-coral hover:text-white text-xs font-black text-ink shrink-0"
+                data-key="${escapeHtml(k)}"
+              >×</button>
+            </div>
+          `
+              )
+              .join('');
+
+      const repEntries = Object.entries(dict.replacements || {});
+      replacementsCountEl.textContent = String(repEntries.length);
+      replacementsListEl.innerHTML =
+        repEntries.length === 0
+          ? `<div class="text-xs font-bold text-muted text-center py-6">No replacements yet.</div>`
+          : repEntries
+              .map(
+                ([k, v]) => `
+            <div class="px-3 py-2 rounded-xl border-2 border-ink bg-surface-soft flex items-center justify-between gap-2">
+              <div class="text-xs font-bold text-ink truncate">
+                <span class="font-mono text-muted">${escapeHtml(k)}</span>
+                <span class="mx-1.5 text-signature-coral">→</span>
+                <span>${escapeHtml(v)}</span>
+              </div>
+              <button
+                type="button"
+                class="del-rep-btn px-2 py-0.5 rounded-lg border border-ink bg-canvas-pure hover:bg-signature-coral hover:text-white text-xs font-black text-ink shrink-0"
+                data-key="${escapeHtml(k)}"
+              >×</button>
+            </div>
+          `
+              )
+              .join('');
+
+      const vocab = dict.vocabulary || [];
+      vocabListEl.innerHTML =
+        vocab.length === 0
+          ? `<div class="text-xs font-bold text-muted">No custom vocabulary terms yet.</div>`
+          : vocab
+              .map(
+                (term) => `
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-signature-cream border-2 border-ink text-xs font-bold text-ink shadow-editorial-pop-sm">
+              <span>${escapeHtml(term)}</span>
+              <button
+                type="button"
+                class="del-vocab-btn text-ink/70 hover:text-signature-coral font-black"
+                data-term="${escapeHtml(term)}"
+                aria-label="Remove term"
+              >×</button>
+            </span>
+          `
+              )
+              .join('');
+
+      snippetsListEl.querySelectorAll<HTMLButtonElement>('.del-snippet-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const next = { ...dict.snippets };
+          delete next[btn.dataset.key!];
+          dict = await saveDictionaryLocalFirst({ ...dict, snippets: next });
+          render();
+        });
+      });
+
+      replacementsListEl.querySelectorAll<HTMLButtonElement>('.del-rep-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const next = { ...dict.replacements };
+          delete next[btn.dataset.key!];
+          dict = await saveDictionaryLocalFirst({ ...dict, replacements: next });
+          render();
+        });
+      });
+
+      vocabListEl.querySelectorAll<HTMLButtonElement>('.del-vocab-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const term = btn.dataset.term!;
+          const next = dict.vocabulary.filter((w) => w !== term);
+          dict = await saveDictionaryLocalFirst({ ...dict, vocabulary: next });
+          render();
+        });
+      });
+    }
+
+    document.getElementById('add-snippet-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const triggerEl = document.getElementById('snippet-trigger-input') as HTMLInputElement;
+      const valEl = document.getElementById('snippet-value-input') as HTMLTextAreaElement;
+      const k = triggerEl.value.trim();
+      const v = valEl.value.trim();
+      if (!k || !v) return;
+      dict = await saveDictionaryLocalFirst({
+        ...dict,
+        snippets: { ...dict.snippets, [k]: v },
+      });
+      triggerEl.value = '';
+      valEl.value = '';
+      render();
+    });
+
+    document.getElementById('add-replacement-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fromEl = document.getElementById('rep-from-input') as HTMLInputElement;
+      const toEl = document.getElementById('rep-to-input') as HTMLInputElement;
+      const k = fromEl.value.trim();
+      const v = toEl.value.trim();
+      if (!k || !v) return;
+      dict = await saveDictionaryLocalFirst({
+        ...dict,
+        replacements: { ...dict.replacements, [k]: v },
+      });
+      fromEl.value = '';
+      toEl.value = '';
+      render();
+    });
+
+    document.getElementById('add-vocab-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const vocabEl = document.getElementById('vocab-input') as HTMLInputElement;
+      const term = vocabEl.value.trim();
+      if (!term || dict.vocabulary.includes(term)) return;
+      dict = await saveDictionaryLocalFirst({
+        ...dict,
+        vocabulary: [...dict.vocabulary, term],
+      });
+      vocabEl.value = '';
+      render();
+    });
+
+    document.getElementById('test-dict-btn')?.addEventListener('click', () => {
+      const inp = (document.getElementById('test-dict-input') as HTMLTextAreaElement).value;
+      const outEl = document.getElementById('test-dict-output')!;
+      outEl.textContent = applyDictionaryToText(inp, dict) || 'Output will appear here...';
+    });
+
+    document.getElementById('export-dict-btn')?.addEventListener('click', () => {
+      const payload = {
+        vocabulary: dict.vocabulary,
+        replacements: dict.replacements,
+        snippets: dict.snippets,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'dictionary.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('import-dict-input')?.addEventListener('change', async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text()) as Partial<CachedDictionary>;
+        dict = await saveDictionaryLocalFirst({
+          vocabulary: Array.isArray(parsed.vocabulary) ? parsed.vocabulary.map(String) : dict.vocabulary,
+          replacements: parsed.replacements && typeof parsed.replacements === 'object' ? parsed.replacements : dict.replacements,
+          snippets: parsed.snippets && typeof parsed.snippets === 'object' ? parsed.snippets : dict.snippets,
+        });
+        render();
+      } catch {
+        window.alert('Invalid dictionary.json file.');
+      }
+    });
+
+    async function init() {
+      const cached = await getCachedDictionary();
+      if (cached) {
+        dict = cached;
+        render();
+      }
+      const synced = await syncWithCloud();
+      if (synced) {
+        const latest = await getCachedDictionary();
+        if (latest) dict = latest;
+      }
+      render();
+    }
+
+    init();
+  </script>
+</Base>

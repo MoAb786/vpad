@@ -71,12 +71,21 @@ interface TaskRecord {
   updated_at: string;
 }
 
+interface DictionaryRecord {
+  id: string;
+  vocabulary: string[];
+  replacements: Record<string, string>;
+  snippets: Record<string, string>;
+  updated_at: string;
+}
+
 interface WorkspaceStore {
   transcriptions: TranscriptionRecord[];
   notes: NoteRecord[];
   projects: ProjectRecord[];
   task_groups?: TaskGroupRecord[];
   tasks?: TaskRecord[];
+  dictionary?: DictionaryRecord | null;
   deleted_ids: string[];
   updated_at: string;
 }
@@ -87,6 +96,7 @@ const EMPTY_STORE: WorkspaceStore = {
   projects: [],
   task_groups: [],
   tasks: [],
+  dictionary: null,
   deleted_ids: [],
   updated_at: new Date(0).toISOString(),
 };
@@ -144,6 +154,7 @@ async function readStore(kv: KVNamespace, key: string): Promise<WorkspaceStore> 
     projects: Array.isArray(obj.projects) ? obj.projects : [],
     task_groups: Array.isArray(obj.task_groups) ? obj.task_groups : [],
     tasks: Array.isArray(obj.tasks) ? obj.tasks : [],
+    dictionary: obj.dictionary && typeof obj.dictionary === 'object' ? obj.dictionary : null,
     deleted_ids: Array.isArray(obj.deleted_ids) ? obj.deleted_ids : [],
     updated_at: typeof obj.updated_at === 'string' ? obj.updated_at : new Date().toISOString(),
   };
@@ -213,6 +224,7 @@ export default {
           projects?: ProjectRecord[];
           task_groups?: TaskGroupRecord[];
           tasks?: TaskRecord[];
+          dictionary?: DictionaryRecord;
           delete_ids?: string[];
         };
 
@@ -320,6 +332,17 @@ export default {
             }
           }
           store.tasks = tasks;
+        }
+
+        if (body.dictionary && typeof body.dictionary === 'object') {
+          const d = body.dictionary;
+          store.dictionary = {
+            id: 'default',
+            vocabulary: Array.isArray(d.vocabulary) ? d.vocabulary.map(String) : [],
+            replacements: d.replacements && typeof d.replacements === 'object' ? d.replacements : {},
+            snippets: d.snippets && typeof d.snippets === 'object' ? d.snippets : {},
+            updated_at: d.updated_at || new Date().toISOString(),
+          };
         }
 
         store.deleted_ids = Array.from(deletedSet);

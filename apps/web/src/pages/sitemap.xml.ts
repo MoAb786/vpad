@@ -6,6 +6,7 @@ const PAGES = [
   '/history/',
   '/notes/',
   '/projects/',
+  '/snippets/',
   '/settings/',
   '/about/',
   '/privacy/',

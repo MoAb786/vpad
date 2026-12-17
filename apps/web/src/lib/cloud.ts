@@ -8,6 +8,7 @@
  */
 import {
   cacheAudioBlob,
+  cacheDictionary,
   cacheNote,
   cacheProject,
   cacheProjects,
@@ -24,6 +25,7 @@ import {
   deleteCachedTaskGroup,
   deleteCachedTranscription,
   getCachedAudioBlob,
+  getCachedDictionary,
   getCachedNotes,
   getCachedProjects,
   getCachedTaskGroups,
@@ -31,6 +33,7 @@ import {
   getCachedTranscriptions,
   getPendingAudioBlobs,
   type CachedAudioBlob,
+  type CachedDictionary,
   type CachedNote,
   type CachedProject,
   type CachedTask,
@@ -174,18 +177,20 @@ export async function checkCloudHealth(): Promise<SyncStatusInfo> {
  * Pushes any locally pending records/deletions and pulls remote state into IndexedDB.
  */
 export async function syncWithCloud(): Promise<boolean> {
-  const [localTrans, localNotes, localProjects, localGroups, localTasks] = await Promise.all([
+  const [localTrans, localNotes, localProjects, localGroups, localTasks, localDict] = await Promise.all([
     getCachedTranscriptions(200),
     getCachedNotes(),
     getCachedProjects(),
     getCachedTaskGroups(),
     getCachedTasks(),
+    getCachedDictionary(),
   ]);
   const pendingTrans = localTrans.filter((t) => t.sync_status === 'pending');
   const pendingNotes = localNotes.filter((n) => n.sync_status === 'pending');
   const pendingProjects = localProjects.filter((p) => p.sync_status === 'pending');
   const pendingGroups = localGroups.filter((g) => g.sync_status === 'pending');
   const pendingTasks = localTasks.filter((t) => t.sync_status === 'pending');
+  const pendingDict = localDict && localDict.sync_status === 'pending' ? localDict : undefined;
   const pendingDeletes = getPendingDeletes();
 
   const hasPending =
@@ -194,6 +199,7 @@ export async function syncWithCloud(): Promise<boolean> {
     pendingProjects.length > 0 ||
     pendingGroups.length > 0 ||
     pendingTasks.length > 0 ||
+    Boolean(pendingDict) ||
     pendingDeletes.length > 0;
 
   const remote = await apiFetch<{
@@ -202,6 +208,7 @@ export async function syncWithCloud(): Promise<boolean> {
     projects?: CachedProject[];
     task_groups?: CachedTaskGroup[];
     tasks?: CachedTask[];
+    dictionary?: CachedDictionary | null;
     deleted_ids?: string[];
   }>(
     '/api/sync',
@@ -214,6 +221,7 @@ export async function syncWithCloud(): Promise<boolean> {
             projects: pendingProjects,
             task_groups: pendingGroups,
             tasks: pendingTasks,
+            ...(pendingDict ? { dictionary: pendingDict } : {}),
             delete_ids: pendingDeletes,
           }),
         }
@@ -259,6 +267,16 @@ export async function syncWithCloud(): Promise<boolean> {
     await cacheTasks(
       remote.tasks.map((t) => ({ ...t, sync_status: 'synced' as const }))
     );
+  }
+  if (remote.dictionary && typeof remote.dictionary === 'object') {
+    await cacheDictionary({
+      id: 'default',
+      vocabulary: Array.isArray(remote.dictionary.vocabulary) ? remote.dictionary.vocabulary : [],
+      replacements: remote.dictionary.replacements || {},
+      snippets: remote.dictionary.snippets || {},
+      updated_at: remote.dictionary.updated_at || new Date().toISOString(),
+      sync_status: 'synced',
+    });
   }
 
   // Push any pending local audio blobs
@@ -597,4 +615,62 @@ export async function deleteTaskLocalFirst(taskId: string): Promise<void> {
   }).then((res) => {
     if (res) clearPendingDeletes([taskId]);
   });
+}
+
+export function getDefaultDictionary(): CachedDictionary {
+  return {
+    id: 'default',
+    vocabulary: ['Vpad', 'Wispr Flow', 'Supabase', 'PostgreSQL', 'faster-whisper', 'TypeScript', 'Astro'],
+    replacements: {
+      'v pad': 'Vpad',
+      'v-pad': 'Vpad',
+      'super base': 'Supabase',
+      'superbase': 'Supabase',
+    },
+    snippets: {},
+    updated_at: new Date().toISOString(),
+    sync_status: 'synced',
+  };
+}
+
+export async function saveDictionaryLocalFirst(input: {
+  vocabulary: string[];
+  replacements: Record<string, string>;
+  snippets: Record<string, string>;
+}): Promise<CachedDictionary> {
+  const dict: CachedDictionary = {
+    id: 'default',
+    vocabulary: input.vocabulary,
+    replacements: input.replacements,
+    snippets: input.snippets,
+    updated_at: new Date().toISOString(),
+    sync_status: 'pending',
+  };
+  await cacheDictionary(dict);
+
+  void apiFetch('/api/sync', {
+    method: 'POST',
+    body: JSON.stringify({ dictionary: dict }),
+  }).then(async (res) => {
+    if (res) await cacheDictionary({ ...dict, sync_status: 'synced' });
+  });
+
+  return dict;
+}
+
+export function applyDictionaryToText(text: string, dict: CachedDictionary): string {
+  let out = text;
+  const applyMap = (map: Record<string, string>) => {
+    const entries = Object.entries(map).sort((a, b) => b[0].length - a[0].length);
+    for (const [trigger, replacement] of entries) {
+      const clean = trigger.trim();
+      if (!clean) continue;
+      const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`\\b${escaped}\\b`, 'gi');
+      out = out.replace(re, replacement);
+    }
+  };
+  applyMap(dict.snippets || {});
+  applyMap(dict.replacements || {});
+  return out;
 }
