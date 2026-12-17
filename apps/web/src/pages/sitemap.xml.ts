@@ -17,6 +17,7 @@ const SECTIONS: { comment: string; entries: SitemapEntry[] }[] = [
   {
     comment: 'Product, Tool & Workspace Pages',
     entries: [
+      { path: '/download/', lastmod: '2026-12-17', changefreq: 'weekly', priority: '0.9' },
       { path: '/tasks/', lastmod: '2026-12-17', changefreq: 'weekly', priority: '0.9' },
       { path: '/transcribe/', lastmod: '2026-12-17', changefreq: 'weekly', priority: '0.9' },
       { path: '/snippets/', lastmod: '2026-12-17', changefreq: 'weekly', priority: '0.9' },

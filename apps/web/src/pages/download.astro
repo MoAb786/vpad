@@ -1,0 +1,233 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Download & Setup Vpad — Linux, macOS & Windows Voice Dictation"
+  description="Download and install Vpad local-first voice dictation on Linux, macOS, and Windows. One-command setup with faster-whisper, Ctrl+Space hotkey, and optional KV cloud sync."
+  activeNav="download"
+>
+  <!-- Hero Section -->
+  <section class="mb-10 p-6 sm:p-10 rounded-2xl bg-signature-cream border-2 border-ink shadow-editorial-pop">
+    <div class="max-w-3xl">
+      <div class="flex flex-wrap items-center gap-2 mb-4">
+        <span class="px-2.5 py-1 rounded bg-signature-coral text-white text-xs font-mono font-bold uppercase tracking-wider border border-ink shadow-editorial-pop-sm">
+          Open-Source Desktop Agent
+        </span>
+        <span id="detected-os-badge" class="px-2.5 py-1 rounded bg-signature-yellow text-ink text-xs font-mono font-bold border border-ink shadow-editorial-pop-sm">
+          Detecting OS…
+        </span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-display font-black text-ink tracking-tight leading-[1.1]">
+        Download &amp; Setup <span class="text-signature-coral underline decoration-wavy decoration-signature-yellow decoration-2">Vpad</span>
+      </h1>
+      <p class="text-sm sm:text-base text-body mt-3 font-medium leading-relaxed">
+        Install the local Whisper dictation agent on Linux, macOS, or Windows in under 2 minutes. Zero subscriptions, ~140 MB RAM, and instant <kbd class="px-1.5 py-0.5 bg-signature-yellow border border-ink rounded font-mono text-xs">Ctrl + Space</kbd> typing into any app.
+      </p>
+
+      <!-- OS Switcher Tabs -->
+      <div class="mt-6 flex flex-wrap items-center gap-2" role="tablist" aria-label="Choose your operating system">
+        <button type="button" data-os-tab="linux" class="os-tab-btn px-4 py-2 rounded-xl border-2 border-ink bg-signature-yellow text-ink text-xs font-mono font-black uppercase shadow-editorial-pop-sm transition">
+          Linux (X11 / Wayland)
+        </button>
+        <button type="button" data-os-tab="macos" class="os-tab-btn px-4 py-2 rounded-xl border-2 border-ink bg-canvas-pure text-ink text-xs font-mono font-black uppercase shadow-editorial-pop-sm hover:bg-signature-mint transition">
+          macOS (Apple Silicon / Intel)
+        </button>
+        <button type="button" data-os-tab="windows" class="os-tab-btn px-4 py-2 rounded-xl border-2 border-ink bg-canvas-pure text-ink text-xs font-mono font-black uppercase shadow-editorial-pop-sm hover:bg-signature-peach transition">
+          Windows 10 / 11
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Primary Install Panel per OS -->
+  <section class="mb-10">
+    <!-- Linux Panel -->
+    <div id="os-panel-linux" class="os-panel bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-8 shadow-editorial-pop space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-hairline pb-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-display font-black text-ink">Linux Installation &amp; Setup</h2>
+          <p class="text-xs text-body mt-0.5 font-medium">Ubuntu, Debian, Fedora, Arch · GNOME, KDE, Hyprland (X11 &amp; Wayland)</p>
+        </div>
+        <span class="px-2.5 py-1 rounded bg-signature-mint border border-ink text-[11px] font-mono font-bold text-ink self-start">Python 3.10+</span>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-ink">1. Clone &amp; Install Dependencies</span>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="git clone https://github.com/MoAb786/vpad.git && cd vpad && pip install -e .">Copy</button>
+          </div>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">git clone https://github.com/MoAb786/vpad.git &amp;&amp; cd vpad &amp;&amp; pip install -e .</pre>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-ink">2. Bind Ctrl+Space Hotkey (GNOME On-Demand, 0% Idle CPU)</span>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="./setup.sh">Copy</button>
+          </div>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">./setup.sh</pre>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-ink">3. Wayland Only: Enable ydotool Auto-Paste Once</span>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd='echo &apos;KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="sudo", MODE="0660", OPTIONS+="static_node=uinput"&apos; | sudo tee /etc/udev/rules.d/80-uinput.rules && sudo udevadm control --reload-rules && sudo udevadm trigger /dev/uinput && systemctl --user enable --now ydotoold.service'>Copy</button>
+          </div>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto whitespace-pre-wrap">echo 'KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="sudo", MODE="0660", OPTIONS+="static_node=uinput"' | sudo tee /etc/udev/rules.d/80-uinput.rules
+sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger /dev/uinput
+systemctl --user enable --now ydotoold.service</pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- macOS Panel -->
+    <div id="os-panel-macos" class="os-panel hidden bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-8 shadow-editorial-pop space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-hairline pb-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-display font-black text-ink">macOS Installation &amp; Setup</h2>
+          <p class="text-xs text-body mt-0.5 font-medium">Apple Silicon (M1–M4) &amp; Intel Macs · macOS 13+</p>
+        </div>
+        <span class="px-2.5 py-1 rounded bg-signature-mint border border-ink text-[11px] font-mono font-bold text-ink self-start">Homebrew + Python 3.10+</span>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-ink">1. Install PortAudio &amp; Vpad</span>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="brew install portaudio && git clone https://github.com/MoAb786/vpad.git && cd vpad && pip install -e .">Copy</button>
+          </div>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto whitespace-pre-wrap">brew install portaudio
+git clone https://github.com/MoAb786/vpad.git &amp;&amp; cd vpad &amp;&amp; pip install -e .</pre>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-ink">2. Start the Desktop Agent</span>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="python3 -m apps.desktop.main">Copy</button>
+          </div>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">python3 -m apps.desktop.main</pre>
+        </div>
+
+        <div class="p-4 rounded-xl bg-signature-cream border-2 border-ink text-xs text-body leading-relaxed">
+          <strong class="text-ink">Permissions Tip:</strong> Grant <strong>Microphone</strong> and <strong>Accessibility</strong> access to your Terminal in <em>System Settings → Privacy &amp; Security</em>. If <code class="font-mono">Ctrl+Space</code> is used by macOS Input Sources, set <code class="font-mono bg-signature-yellow px-1 rounded">VPAD_HOTKEY=alt+space</code> in <code class="font-mono">.env</code>.
+        </div>
+      </div>
+    </div>
+
+    <!-- Windows Panel -->
+    <div id="os-panel-windows" class="os-panel hidden bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-8 shadow-editorial-pop space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-hairline pb-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-display font-black text-ink">Windows 10 / 11 Installation &amp; Setup</h2>
+          <p class="text-xs text-body mt-0.5 font-medium">PowerShell · Clipboard + Ctrl+V instant injection into any Windows app</p>
+        </div>
+        <span class="px-2.5 py-1 rounded bg-signature-peach border border-ink text-[11px] font-mono font-bold text-ink self-start">Python 3.10+</span>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-ink">1. Clone &amp; Install (PowerShell)</span>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="git clone https://github.com/MoAb786/vpad.git; cd vpad; pip install -e .">Copy</button>
+          </div>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">git clone https://github.com/MoAb786/vpad.git; cd vpad; pip install -e .</pre>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-ink">2. Launch Agent</span>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="python -m apps.desktop.main">Copy</button>
+          </div>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">python -m apps.desktop.main</pre>
+        </div>
+
+        <div class="p-4 rounded-xl bg-signature-cream border-2 border-ink text-xs text-body leading-relaxed">
+          <strong class="text-ink">Silent Autostart:</strong> Press <kbd class="px-1 bg-canvas-pure border border-ink rounded font-mono">Win + R</kbd>, type <code class="font-mono">shell:startup</code>, and add a shortcut running <code class="font-mono bg-signature-yellow px-1 rounded">pythonw.exe -m apps.desktop.main</code> so Vpad starts quietly with Windows.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Post-Install Next Steps -->
+  <section class="mb-10 bg-signature-cream border-2 border-ink rounded-2xl p-6 sm:p-8 shadow-editorial-pop">
+    <h2 class="text-xl sm:text-2xl font-display font-black text-ink mb-2">Next Steps After Installing</h2>
+    <p class="text-xs sm:text-sm text-body font-medium mb-5">Connect your web workspace and customize your speech dictionary in under a minute.</p>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-body">
+      <div class="p-4 rounded-xl bg-canvas-pure border-2 border-ink">
+        <div class="font-display font-black text-sm text-ink mb-1">1. Connect Sync Key (Optional)</div>
+        <p>Visit <a href="/auth/login" class="underline font-bold text-ink">Sync Setup</a> to create a personal Sync Key and add <code class="font-mono bg-surface-soft px-1 rounded">VPAD_SYNC_TOKEN</code> to your <code class="font-mono">.env</code> to share notes &amp; transcripts with mobile.</p>
+      </div>
+      <div class="p-4 rounded-xl bg-canvas-pure border-2 border-ink">
+        <div class="font-display font-black text-sm text-ink mb-1">2. Add Custom Snippets</div>
+        <p>Define voice shortcuts and tech terms on the <a href="/snippets" class="underline font-bold text-ink">Snippets &amp; Dictionary</a> page and export <code class="font-mono">dictionary.json</code>.</p>
+      </div>
+      <div class="p-4 rounded-xl bg-canvas-pure border-2 border-ink">
+        <div class="font-display font-black text-sm text-ink mb-1">3. Try Browser Tools Now</div>
+        <p>No desktop install needed for <a href="/transcribe" class="underline font-bold text-ink">Audio Transcriber</a>, <a href="/tasks" class="underline font-bold text-ink">Tasks Board</a>, or <a href="/modes" class="underline font-bold text-ink">AI Modes</a>—they run straight in your browser.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- System Requirements & Source -->
+  <section class="bg-canvas-pure border-2 border-ink rounded-2xl p-6 shadow-editorial-pop flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+    <div class="text-xs text-body space-y-1">
+      <div class="font-display font-black text-base text-ink">System Requirements &amp; Source Code</div>
+      <p>Python 3.10+ · ~140 MB RAM (<code class="font-mono">base.en</code> int8) · Works offline · Open-source on GitHub</p>
+    </div>
+    <a
+      href="https://github.com/MoAb786/vpad"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="shrink-0 px-5 py-2.5 rounded-xl bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition"
+    >
+      View on GitHub ↗
+    </a>
+  </section>
+
+  <script>
+    function selectOs(os: string) {
+      document.querySelectorAll<HTMLButtonElement>('.os-tab-btn').forEach((b) => {
+        const active = b.dataset.osTab === os;
+        b.classList.toggle('bg-signature-yellow', active);
+        b.classList.toggle('bg-canvas-pure', !active);
+      });
+      document.querySelectorAll('.os-panel').forEach((p) => p.classList.add('hidden'));
+      document.getElementById(`os-panel-${os}`)?.classList.remove('hidden');
+    }
+
+    // Auto-detect OS
+    const ua = navigator.userAgent.toLowerCase();
+    let detected = 'linux';
+    let label = 'Detected: Linux';
+    if (ua.includes('mac')) {
+      detected = 'macos';
+      label = 'Detected: macOS';
+    } else if (ua.includes('win')) {
+      detected = 'windows';
+      label = 'Detected: Windows';
+    }
+    const badge = document.getElementById('detected-os-badge');
+    if (badge) badge.textContent = label;
+    selectOs(detected);
+
+    document.querySelectorAll<HTMLButtonElement>('.os-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.osTab) selectOs(btn.dataset.osTab);
+      });
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('.copy-cmd-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const cmd = btn.dataset.cmd || '';
+        if (!cmd) return;
+        await navigator.clipboard.writeText(cmd);
+        const orig = btn.textContent;
+        btn.textContent = '✓ Copied!';
+        setTimeout(() => {
+          btn.textContent = orig;
+        }, 1500);
+      });
+    });
+  </script>
+</Base>

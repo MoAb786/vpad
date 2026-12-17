@@ -78,52 +78,18 @@ import Base from '../layouts/Base.astro';
         </dl>
       </div>
 
-      <!-- Cross-Platform Setup Guide (Linux / macOS / Windows) -->
-      <div class="p-6 sm:p-8 border-2 border-ink bg-signature-cream rounded-2xl shadow-editorial-pop">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-          <div>
-            <h2 class="text-lg font-display font-black text-ink">Desktop Agent Setup</h2>
-            <p class="text-xs text-muted mt-0.5 font-medium">Run Vpad on any machine — Linux, macOS, or Windows</p>
-          </div>
-          <div class="flex items-center gap-1.5" role="tablist" aria-label="Operating System Setup">
-            <button type="button" data-os-tab="linux" class="os-tab-btn px-3 py-1 rounded-lg border-2 border-ink bg-signature-yellow text-ink text-xs font-mono font-bold shadow-editorial-pop-sm transition">Linux</button>
-            <button type="button" data-os-tab="macos" class="os-tab-btn px-3 py-1 rounded-lg border-2 border-ink bg-canvas-pure text-ink text-xs font-mono font-bold shadow-editorial-pop-sm hover:bg-signature-mint transition">macOS</button>
-            <button type="button" data-os-tab="windows" class="os-tab-btn px-3 py-1 rounded-lg border-2 border-ink bg-canvas-pure text-ink text-xs font-mono font-bold shadow-editorial-pop-sm hover:bg-signature-peach transition">Windows</button>
-          </div>
+      <!-- Cross-Platform Setup Guide Link -->
+      <div class="p-6 sm:p-8 border-2 border-ink bg-signature-cream rounded-2xl shadow-editorial-pop flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-display font-black text-ink">Desktop Agent Setup</h2>
+          <p class="text-xs text-muted mt-0.5 font-medium">Install Vpad on Linux, macOS, or Windows with 1-click terminal commands &amp; hotkey setup.</p>
         </div>
-
-        <!-- Linux -->
-        <div id="os-panel-linux" class="os-panel bg-canvas-pure border-2 border-ink rounded-xl p-4 font-mono text-xs text-ink space-y-2.5 overflow-x-auto shadow-editorial-pop-sm">
-          <p class="text-muted text-[11px] font-bold"># 1. Clone & install Python dependencies:</p>
-          <p class="font-bold select-all bg-surface-soft p-2 rounded border border-ink/20 whitespace-pre-wrap">git clone https://github.com/MoAb786/vpad.git &amp;&amp; cd vpad &amp;&amp; pip install -e .</p>
-          <p class="text-muted text-[11px] font-bold pt-1"># 2. Bind Ctrl+Space natively in GNOME (on-demand, zero idle CPU/RAM):</p>
-          <p class="font-bold select-all bg-surface-soft p-2 rounded border border-ink/20">./setup.sh</p>
-          <p class="text-muted text-[11px] font-bold pt-1"># 3. (Wayland only) Enable ydotool auto-paste once:</p>
-          <p class="font-bold select-all bg-surface-soft p-2 rounded border border-ink/20 whitespace-pre-wrap">echo 'KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="sudo", MODE="0660", OPTIONS+="static_node=uinput"' | sudo tee /etc/udev/rules.d/80-uinput.rules
-sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger /dev/uinput
-systemctl --user enable --now ydotoold.service</p>
-        </div>
-
-        <!-- macOS -->
-        <div id="os-panel-macos" class="os-panel hidden bg-canvas-pure border-2 border-ink rounded-xl p-4 font-mono text-xs text-ink space-y-2.5 overflow-x-auto shadow-editorial-pop-sm">
-          <p class="text-muted text-[11px] font-bold"># 1. Install PortAudio, clone &amp; install:</p>
-          <p class="font-bold select-all bg-surface-soft p-2 rounded border border-ink/20 whitespace-pre-wrap">brew install portaudio
-git clone https://github.com/MoAb786/vpad.git &amp;&amp; cd vpad
-pip install -e .</p>
-          <p class="text-muted text-[11px] font-bold pt-1"># 2. Start the desktop agent:</p>
-          <p class="font-bold select-all bg-surface-soft p-2 rounded border border-ink/20">python3 -m apps.desktop.main</p>
-          <p class="text-muted text-[11px] font-sans font-semibold pt-1">Grant <strong>Microphone</strong> &amp; <strong>Accessibility</strong> permissions to your Terminal in System Settings → Privacy &amp; Security. If Ctrl+Space is bound to Input Sources, set <code class="font-mono bg-signature-yellow px-1 rounded">VPAD_HOTKEY=alt+space</code> in <code class="font-mono">.env</code>.</p>
-        </div>
-
-        <!-- Windows -->
-        <div id="os-panel-windows" class="os-panel hidden bg-canvas-pure border-2 border-ink rounded-xl p-4 font-mono text-xs text-ink space-y-2.5 overflow-x-auto shadow-editorial-pop-sm">
-          <p class="text-muted text-[11px] font-bold"># 1. Clone &amp; install (PowerShell, Python 3.10+):</p>
-          <p class="font-bold select-all bg-surface-soft p-2 rounded border border-ink/20 whitespace-pre-wrap">git clone https://github.com/MoAb786/vpad.git; cd vpad
-pip install -e .</p>
-          <p class="text-muted text-[11px] font-bold pt-1"># 2. Run in foreground (or use pythonw.exe in shell:startup for silent autostart):</p>
-          <p class="font-bold select-all bg-surface-soft p-2 rounded border border-ink/20">python -m apps.desktop.main</p>
-          <p class="text-muted text-[11px] font-sans font-semibold pt-1">Press <kbd class="font-mono bg-signature-yellow border border-ink px-1 rounded">Ctrl + Space</kbd> to dictate into any Windows app (uses clipboard + <code class="font-mono">Ctrl+V</code>).</p>
-        </div>
+        <a
+          href="/download"
+          class="shrink-0 px-5 py-2.5 rounded-xl bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition text-center"
+        >
+          Open Download &amp; Setup →
+        </a>
       </div>
 
       <!-- Transcription Retention & Auto-Delete -->
