@@ -10,12 +10,29 @@ import Base from '../layouts/Base.astro';
       <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">Personal Notes</h1>
       <p class="text-body text-base mt-1.5 font-normal">Organize your thoughts, dictated drafts, and meeting takeaways</p>
     </div>
-    <div class="flex items-center gap-3 shrink-0">
+    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <input
+        id="notes-search-input"
+        type="text"
+        placeholder="Search notes…"
+        class="bg-canvas-pure border-2 border-ink rounded-xl px-3 py-2.5 text-xs font-bold text-ink placeholder:text-muted/70 shadow-editorial-pop-sm focus:outline-none w-36 sm:w-44"
+      />
       <select
         id="project-filter-select"
         class="bg-canvas-pure border-2 border-ink rounded-xl px-3 py-2.5 text-xs font-bold text-ink shadow-editorial-pop-sm focus:outline-none whitespace-nowrap"
       >
         <option value="">All Workspaces</option>
+      </select>
+      <select
+        id="notes-sort-select"
+        class="bg-canvas-pure border-2 border-ink rounded-xl px-3 py-2.5 text-xs font-bold text-ink shadow-editorial-pop-sm focus:outline-none whitespace-nowrap"
+        title="Sort notes"
+      >
+        <option value="recent">Sort: Recent</option>
+        <option value="oldest">Sort: Oldest</option>
+        <option value="name-asc">Sort: Name A → Z</option>
+        <option value="name-desc">Sort: Name Z → A</option>
+        <option value="project">Sort: By Workspace</option>
       </select>
       <button
         id="new-note-btn"
@@ -226,6 +243,8 @@ import Base from '../layouts/Base.astro';
   let localNotes: CachedNote[] = [];
   let allProjects: CachedProject[] = [];
   let selectedFilterProject = '';
+  let searchQuery = '';
+  let sortMode = (typeof window !== 'undefined' && localStorage.getItem('vpad_notes_sort')) || 'recent';
   const noteColors = ['bg-signature-cream', 'bg-signature-peach', 'bg-signature-mint', 'bg-signature-yellow', 'bg-signature-lilac'];
   let pendingDeleteId: string | null = null;
   let readModalNoteId: string | null = null;
@@ -362,6 +381,46 @@ import Base from '../layouts/Base.astro';
     renderNotesGrid();
   });
 
+  document.getElementById('notes-search-input')?.addEventListener('input', (e) => {
+    searchQuery = (e.target as HTMLInputElement).value.trim().toLowerCase();
+    renderNotesGrid();
+  });
+
+  const sortSelect = document.getElementById('notes-sort-select') as HTMLSelectElement | null;
+  if (sortSelect) {
+    sortSelect.value = sortMode;
+    sortSelect.addEventListener('change', (e) => {
+      sortMode = (e.target as HTMLSelectElement).value;
+      localStorage.setItem('vpad_notes_sort', sortMode);
+      renderNotesGrid();
+    });
+  }
+
+  function sortNotes(notes: CachedNote[]): CachedNote[] {
+    const projectNameMap = new Map(allProjects.map((p) => [p.id, p.name.toLowerCase()]));
+    return [...notes].sort((a, b) => {
+      const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+      if (pinDiff !== 0) return pinDiff;
+
+      if (sortMode === 'oldest') {
+        return (a.updated_at || '').localeCompare(b.updated_at || '');
+      }
+      if (sortMode === 'name-asc') {
+        return (a.title || 'Untitled Note').localeCompare(b.title || 'Untitled Note');
+      }
+      if (sortMode === 'name-desc') {
+        return (b.title || 'Untitled Note').localeCompare(a.title || 'Untitled Note');
+      }
+      if (sortMode === 'project') {
+        const pa = a.project_id ? (projectNameMap.get(a.project_id) || 'zzz') : 'zzz';
+        const pb = b.project_id ? (projectNameMap.get(b.project_id) || 'zzz') : 'zzz';
+        const pCmp = pa.localeCompare(pb);
+        if (pCmp !== 0) return pCmp;
+      }
+      return (b.updated_at || '').localeCompare(a.updated_at || '');
+    });
+  }
+
   async function loadNotes() {
     try {
       [allProjects, localNotes] = await Promise.all([getCachedProjects(), getCachedNotes()]);
@@ -384,9 +443,19 @@ import Base from '../layouts/Base.astro';
     const gridEl = document.getElementById('notes-grid');
     if (!gridEl) return;
 
-    const filtered = selectedFilterProject
+    let filtered = selectedFilterProject
       ? localNotes.filter((n) => n.project_id === selectedFilterProject)
       : localNotes;
+
+    if (searchQuery) {
+      filtered = filtered.filter(
+        (n) =>
+          (n.title || '').toLowerCase().includes(searchQuery) ||
+          (n.body || '').toLowerCase().includes(searchQuery)
+      );
+    }
+
+    filtered = sortNotes(filtered);
 
     if (!filtered || filtered.length === 0) {
       gridEl.innerHTML = `
@@ -401,12 +470,23 @@ import Base from '../layouts/Base.astro';
     gridEl.innerHTML = filtered.map((n, idx) => {
       const cardBg = noteColors[idx % noteColors.length];
       const project = allProjects.find((p) => p.id === n.project_id);
+      const isPinned = Boolean(n.pinned);
       return `
       <div id="note-${escapeHtml(n.id)}" data-preview-note="${escapeHtml(n.id)}" data-card-bg="${cardBg}" class="note-card cursor-pointer border-2 border-ink ${cardBg} rounded-2xl p-6 transition shadow-editorial-pop hover:-translate-y-0.5 flex flex-col justify-between group">
         <div>
           <div class="flex items-start justify-between gap-2 mb-2">
-            <h3 class="font-display font-black text-ink text-lg tracking-tight leading-snug break-words">${escapeHtml(n.title || 'Untitled Note')}</h3>
+            <div class="min-w-0">
+              ${isPinned ? '<span class="inline-block mb-1.5 px-2 py-0.5 rounded bg-ink text-signature-yellow text-[10px] font-mono font-black uppercase tracking-wider">📌 Pinned</span>' : ''}
+              <h3 class="font-display font-black text-ink text-lg tracking-tight leading-snug break-words">${escapeHtml(n.title || 'Untitled Note')}</h3>
+            </div>
             <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                data-pin-note="${escapeHtml(n.id)}"
+                title="${isPinned ? 'Unpin note' : 'Pin note'}"
+                class="pin-note-btn ${isPinned ? 'bg-signature-yellow text-ink' : 'bg-canvas-pure text-ink'} hover:bg-white p-1.5 rounded-lg border border-ink transition shadow-editorial-pop-sm text-xs leading-none"
+              >
+                📌
+              </button>
               <button
                 data-preview-btn="${escapeHtml(n.id)}"
                 data-card-bg="${cardBg}"
@@ -522,6 +602,23 @@ import Base from '../layouts/Base.astro';
         const id = el.getAttribute('data-preview-btn');
         const bg = el.getAttribute('data-card-bg') || 'bg-signature-cream';
         if (id) openReadModal(id, bg);
+      });
+    });
+
+    gridEl.querySelectorAll('.pin-note-btn').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const id = (e.currentTarget as HTMLElement).getAttribute('data-pin-note');
+        if (!id) return;
+        const note = localNotes.find((n) => n.id === id);
+        if (!note) return;
+        const updated = await saveNoteLocalFirst({
+          ...note,
+          pinned: !note.pinned,
+        });
+        const idx = localNotes.findIndex((n) => n.id === id);
+        if (idx >= 0) localNotes[idx] = updated;
+        renderNotesGrid();
       });
     });
 
@@ -889,9 +986,11 @@ import Base from '../layouts/Base.astro';
     }
 
     const noteId = editId || crypto.randomUUID();
+    const existingNote = editId ? localNotes.find((n) => n.id === editId) : undefined;
     const saved = await saveNoteLocalFirst({
       id: noteId,
       project_id: projectId,
+      pinned: Boolean(existingNote?.pinned),
       title: title || (activeAudioId ? 'Voice Note' : 'Untitled Note'),
       body,
       audio_id: activeAudioId,

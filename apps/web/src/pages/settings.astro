@@ -126,6 +126,61 @@ pip install -e .</p>
         </div>
       </div>
 
+      <!-- Transcription Retention & Auto-Delete -->
+      <div class="p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-display font-black text-ink">Transcription Retention</h2>
+            <p class="text-xs text-muted mt-0.5 font-medium">Automatically delete old dictations to keep storage clean</p>
+          </div>
+          <span id="retention-mode-badge" class="px-2.5 py-1 rounded-lg bg-surface-soft border border-ink text-[11px] font-mono font-bold text-ink whitespace-nowrap">Checking…</span>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Transcription Retention Policy">
+          <button
+            type="button"
+            data-retention="7"
+            class="retention-opt-btn text-left p-3.5 rounded-xl border-2 border-ink bg-canvas-pure hover:bg-signature-cream transition shadow-editorial-pop-sm"
+          >
+            <div class="text-xs font-mono font-black uppercase text-ink">1 Week</div>
+            <div class="text-[11px] text-muted font-medium mt-0.5">Delete after 7 days</div>
+          </button>
+          <button
+            type="button"
+            data-retention="14"
+            class="retention-opt-btn text-left p-3.5 rounded-xl border-2 border-ink bg-canvas-pure hover:bg-signature-cream transition shadow-editorial-pop-sm"
+          >
+            <div class="text-xs font-mono font-black uppercase text-ink">2 Weeks</div>
+            <div class="text-[11px] text-muted font-medium mt-0.5">Delete after 14 days</div>
+          </button>
+          <button
+            type="button"
+            id="retention-never-btn"
+            data-retention="never"
+            class="retention-opt-btn text-left p-3.5 rounded-xl border-2 border-ink bg-canvas-pure hover:bg-signature-cream transition shadow-editorial-pop-sm disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-canvas-pure"
+          >
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-mono font-black uppercase text-ink">Never Delete</span>
+              <span id="retention-never-lock" class="hidden text-[9px] font-mono font-black uppercase px-1.5 py-0.5 rounded bg-signature-peach border border-ink text-ink">Local Only</span>
+            </div>
+            <div class="text-[11px] text-muted font-medium mt-0.5">Keep forever (local setup)</div>
+          </button>
+        </div>
+
+        <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t-2 border-hairline-soft">
+          <p id="retention-hint" class="text-xs text-muted font-medium">
+            Online cloud sync keeps transcriptions for 7 or 14 days. Local-only mode allows keeping them forever.
+          </p>
+          <button
+            type="button"
+            id="prune-now-btn"
+            class="shrink-0 px-4 py-2 bg-signature-yellow hover:brightness-95 border-2 border-ink text-xs font-bold text-ink rounded-xl shadow-editorial-pop-sm transition uppercase tracking-wider"
+          >
+            Clean Up Now
+          </button>
+        </div>
+      </div>
+
       <!-- Local Cache -->
       <div class="p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop">
         <h2 class="text-lg font-display font-black text-ink mb-1">Browser Offline Cache (IndexedDB)</h2>
@@ -163,7 +218,75 @@ pip install -e .</p>
 
 <script>
   import { clearAllCaches } from '../lib/idb';
-  import { checkCloudHealth, getSyncToken, setSyncToken } from '../lib/cloud';
+  import {
+    checkCloudHealth,
+    getSyncToken,
+    setSyncToken,
+    getRetentionPolicy,
+    setRetentionPolicy,
+    pruneExpiredTranscriptions,
+    type RetentionPolicy,
+  } from '../lib/cloud';
+
+  let isOnlineMode = false;
+
+  function renderRetentionUI(onlineMode: boolean) {
+    isOnlineMode = onlineMode;
+    const current = getRetentionPolicy(onlineMode);
+    const badge = document.getElementById('retention-mode-badge');
+    const neverBtn = document.getElementById('retention-never-btn') as HTMLButtonElement | null;
+    const neverLock = document.getElementById('retention-never-lock');
+    const hint = document.getElementById('retention-hint');
+
+    if (badge) {
+      badge.textContent = onlineMode ? 'Online Sync Limit' : 'Local-Only Setup';
+      badge.className = onlineMode
+        ? 'px-2.5 py-1 rounded-lg bg-signature-peach border border-ink text-[11px] font-mono font-bold text-ink whitespace-nowrap'
+        : 'px-2.5 py-1 rounded-lg bg-signature-mint border border-ink text-[11px] font-mono font-bold text-ink whitespace-nowrap';
+    }
+
+    if (neverBtn) {
+      neverBtn.disabled = onlineMode;
+    }
+    if (neverLock) {
+      neverLock.classList.toggle('hidden', !onlineMode);
+    }
+    if (hint) {
+      hint.textContent = onlineMode
+        ? 'Online cloud sync is active: "Never Delete" is disabled to stay within storage limits. Notes & your KV key are never touched.'
+        : 'Local-only mode active: you can keep transcriptions forever or auto-clean after 7 or 14 days.';
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('.retention-opt-btn').forEach((btn) => {
+      const val = btn.dataset.retention as RetentionPolicy | undefined;
+      const active = val === current;
+      btn.classList.toggle('bg-signature-yellow', active);
+      btn.classList.toggle('bg-canvas-pure', !active);
+    });
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.retention-opt-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      const val = btn.dataset.retention as RetentionPolicy | undefined;
+      if (!val) return;
+      setRetentionPolicy(val, isOnlineMode);
+      renderRetentionUI(isOnlineMode);
+    });
+  });
+
+  document.getElementById('prune-now-btn')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Cleaning…';
+    const removed = await pruneExpiredTranscriptions(isOnlineMode);
+    btn.textContent = removed > 0 ? `✓ Removed ${removed}` : '✓ Nothing expired';
+    setTimeout(() => {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }, 1800);
+  });
 
   async function checkStatus() {
     const infoEl = document.getElementById('account-info');
@@ -174,6 +297,7 @@ pip install -e .</p>
 
     const token = getSyncToken();
     const health = await checkCloudHealth();
+    renderRetentionUI(health.available || Boolean(token));
 
     if (kvPill) {
       if (health.available) {

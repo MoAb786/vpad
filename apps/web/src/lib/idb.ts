@@ -20,6 +20,7 @@ export interface CachedNote {
   title: string;
   body: string;
   project_id?: string | null;
+  pinned?: boolean;
   audio_id?: string | null;
   audio_mime?: string | null;
   audio_duration_s?: number | null;

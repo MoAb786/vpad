@@ -50,6 +50,47 @@ import Base from '../layouts/Base.astro';
       Loading transcriptions…
     </div>
   </div>
+  <!-- Read / Preview Transcription Popup Modal -->
+  <div
+    id="read-transcript-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-ink/40 backdrop-blur-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="read-transcript-title"
+  >
+    <div class="bg-canvas-pure border-2 border-ink rounded-2xl shadow-editorial-pop max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="shrink-0 px-6 pt-5 pb-4 border-b-2 border-ink/15 bg-signature-cream/60 flex items-center justify-between gap-4">
+        <div class="min-w-0 flex items-center gap-2.5 flex-wrap">
+          <span id="read-transcript-title" class="font-mono font-black text-ink text-sm"></span>
+          <span id="read-transcript-lang" class="px-2 py-0.5 rounded bg-signature-mint border border-ink font-mono text-[10px] uppercase font-bold text-ink"></span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="read-transcript-copy-btn"
+            type="button"
+            class="px-2.5 py-1.5 bg-canvas-pure hover:bg-white text-ink text-xs font-bold rounded-lg border border-ink transition shadow-editorial-pop-sm"
+          >
+            Copy
+          </button>
+          <button
+            id="close-read-transcript-btn"
+            type="button"
+            class="px-2.5 py-1.5 bg-canvas-pure hover:bg-surface-soft text-ink text-xs font-mono font-bold rounded-lg border border-ink transition shadow-editorial-pop-sm"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+      <div class="flex-1 min-h-0 overflow-y-auto px-6 py-5">
+        <p id="read-transcript-body" class="text-ink text-sm sm:text-base leading-relaxed whitespace-pre-wrap break-words font-medium"></p>
+      </div>
+      <div class="shrink-0 px-6 py-3 border-t-2 border-ink/15 bg-signature-cream/40 flex items-center justify-between text-[11px] font-mono font-bold text-ink/80">
+        <span id="read-transcript-status"></span>
+        <span id="read-transcript-stats"></span>
+      </div>
+    </div>
+  </div>
+
   <!-- Custom Confirmation Dialog (Replaces native browser Chrome popup) -->
   <div id="confirm-dialog" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm">
     <div class="bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-7 shadow-editorial-pop max-w-sm w-full">
@@ -199,7 +240,7 @@ import Base from '../layouts/Base.astro';
       ).join('');
 
       return `
-      <div id="card-${escapeHtml(item.id)}" class="border-2 border-ink bg-canvas-pure hover:bg-signature-cream/20 rounded-2xl p-6 transition shadow-editorial-pop group">
+      <div id="card-${escapeHtml(item.id)}" data-preview-transcript="${escapeHtml(item.id)}" class="transcript-card cursor-pointer border-2 border-ink bg-canvas-pure hover:bg-signature-cream/20 rounded-2xl p-6 transition shadow-editorial-pop group">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-muted mb-3 gap-2">
           <div class="flex items-center gap-2.5">
             <span class="w-2.5 h-2.5 rounded-full ${item.sync_status === 'synced' ? 'bg-emerald-500' : 'bg-amber-400'} border border-ink"></span>
@@ -215,6 +256,16 @@ import Base from '../layouts/Base.astro';
               ${projectOptions}
             </select>
             <span class="px-2 py-0.5 rounded bg-signature-mint border border-ink font-mono text-[10px] uppercase font-bold text-ink shadow-editorial-pop-sm">${escapeHtml(item.language || 'en')}</span>
+            <button
+              data-preview-btn="${escapeHtml(item.id)}"
+              title="Read full transcription"
+              class="preview-transcript-btn text-ink hover:bg-signature-cream p-1.5 rounded-lg border border-ink bg-canvas-pure transition shadow-editorial-pop-sm"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+              </svg>
+            </button>
             <button
               data-copy-text="${encodeURIComponent(item.text)}"
               title="Copy text"
@@ -235,10 +286,26 @@ import Base from '../layouts/Base.astro';
             </button>
           </div>
         </div>
-        <p class="text-ink text-base font-medium leading-relaxed whitespace-pre-wrap">${escapeHtml(item.text)}</p>
+        <p class="text-ink text-base font-medium leading-relaxed whitespace-pre-wrap line-clamp-4">${escapeHtml(item.text)}</p>
       </div>
     `;
     }).join('');
+
+    listEl.querySelectorAll('.transcript-card').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement | null)?.closest('button, a, select')) return;
+        const id = card.getAttribute('data-preview-transcript');
+        if (id) openTranscriptModal(id);
+      });
+    });
+
+    listEl.querySelectorAll('.preview-transcript-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = (e.currentTarget as HTMLElement).getAttribute('data-preview-btn');
+        if (id) openTranscriptModal(id);
+      });
+    });
 
     listEl.querySelectorAll('.copy-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -291,6 +358,52 @@ import Base from '../layouts/Base.astro';
 
   document.getElementById('search-input')?.addEventListener('input', () => {
     applyFilters();
+  });
+
+  let activeTranscriptText = '';
+  function openTranscriptModal(id: string) {
+    const item = allTranscriptions.find((t) => t.id === id);
+    if (!item) return;
+    activeTranscriptText = item.text;
+    const titleEl = document.getElementById('read-transcript-title');
+    const langEl = document.getElementById('read-transcript-lang');
+    const bodyEl = document.getElementById('read-transcript-body');
+    const statusEl = document.getElementById('read-transcript-status');
+    const statsEl = document.getElementById('read-transcript-stats');
+
+    if (titleEl) titleEl.textContent = new Date(item.created_at).toLocaleString();
+    if (langEl) langEl.textContent = item.language || 'en';
+    if (bodyEl) bodyEl.textContent = item.text;
+    if (statusEl) statusEl.textContent = item.sync_status === 'synced' ? '● Synced' : '● Local pending';
+    if (statsEl) {
+      const words = item.text.trim() ? item.text.trim().split(/\s+/).length : 0;
+      statsEl.textContent = `${words} words · ${item.text.length} chars`;
+    }
+    document.getElementById('read-transcript-modal')?.classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+  }
+
+  function closeTranscriptModal() {
+    document.getElementById('read-transcript-modal')?.classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+  }
+
+  document.getElementById('close-read-transcript-btn')?.addEventListener('click', closeTranscriptModal);
+  document.getElementById('read-transcript-modal')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeTranscriptModal();
+  });
+  document.getElementById('read-transcript-copy-btn')?.addEventListener('click', (e) => {
+    if (!activeTranscriptText) return;
+    navigator.clipboard.writeText(activeTranscriptText);
+    const btn = e.currentTarget as HTMLButtonElement;
+    const orig = btn.textContent;
+    btn.textContent = '✓ Copied';
+    setTimeout(() => { btn.textContent = orig; }, 1200);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !document.getElementById('read-transcript-modal')?.classList.contains('hidden')) {
+      closeTranscriptModal();
+    }
   });
 
   loadHistory();

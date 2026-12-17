@@ -30,6 +30,44 @@ import {
 
 const TOKEN_STORAGE_KEY = 'vpad_sync_token';
 const DELETED_IDS_KEY = 'vpad_pending_deletes';
+const RETENTION_STORAGE_KEY = 'vpad_retention_days';
+
+export type RetentionPolicy = '7' | '14' | 'never';
+
+export function getRetentionPolicy(onlineMode: boolean): RetentionPolicy {
+  if (typeof window === 'undefined') return onlineMode ? '14' : 'never';
+  const raw = localStorage.getItem(RETENTION_STORAGE_KEY);
+  if (raw === '7' || raw === '14') return raw;
+  if (raw === 'never' && !onlineMode) return 'never';
+  return onlineMode ? '14' : 'never';
+}
+
+export function setRetentionPolicy(policy: RetentionPolicy, onlineMode: boolean): RetentionPolicy {
+  const effective: RetentionPolicy = onlineMode && policy === 'never' ? '14' : policy;
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(RETENTION_STORAGE_KEY, effective);
+  }
+  return effective;
+}
+
+export async function pruneExpiredTranscriptions(onlineMode: boolean): Promise<number> {
+  const policy = getRetentionPolicy(onlineMode);
+  if (policy === 'never') return 0;
+
+  const days = policy === '7' ? 7 : 14;
+  const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
+  const all = await getCachedTranscriptions(500);
+  const expired = all.filter((t) => {
+    const ts = Date.parse(t.created_at);
+    return Number.isFinite(ts) && ts < cutoffMs;
+  });
+  if (expired.length === 0) return 0;
+
+  for (const item of expired) {
+    await deleteTranscriptionLocalFirst(item.id);
+  }
+  return expired.length;
+}
 
 export function getSyncToken(): string {
   if (typeof window === 'undefined') return '';
@@ -198,6 +236,8 @@ export async function syncWithCloud(): Promise<boolean> {
       await cacheAudioBlob({ ...entry, sync_status: 'synced' });
     }
   }
+
+  await pruneExpiredTranscriptions(true);
 
   return true;
 }

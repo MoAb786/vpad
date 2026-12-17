@@ -36,6 +36,7 @@ interface NoteRecord {
   title: string;
   body: string;
   project_id?: string | null;
+  pinned?: boolean;
   audio_id?: string | null;
   audio_mime?: string | null;
   audio_duration_s?: number | null;
@@ -229,6 +230,7 @@ export default {
                 title: n.title || 'Untitled Note',
                 body: n.body || '',
                 project_id: n.project_id ?? null,
+                pinned: Boolean(n.pinned),
                 audio_id: n.audio_id ?? null,
                 audio_mime: n.audio_mime ?? null,
                 audio_duration_s: n.audio_duration_s ?? null,
