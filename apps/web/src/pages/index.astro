@@ -427,6 +427,98 @@ import SyncStatus from '../components/SyncStatus.astro';
       </div>
     </div>
   </section>
+
+  <!-- Frequently Asked Questions + FAQPage JSON-LD -->
+  <section class="mb-8 bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-8 shadow-editorial-pop" aria-labelledby="faq-heading">
+    <div class="mb-6">
+      <span class="inline-block px-2.5 py-0.5 rounded bg-signature-lilac border border-ink text-[11px] font-mono font-bold uppercase tracking-wider text-ink mb-2">
+        FAQ
+      </span>
+      <h2 id="faq-heading" class="text-2xl font-display font-black text-ink">Frequently Asked Questions</h2>
+      <p class="text-xs sm:text-sm text-body mt-1 font-medium">Everything you need to know about Vpad's offline dictation, privacy, and web workspace.</p>
+    </div>
+
+    <div class="space-y-3">
+      <details class="group rounded-xl border-2 border-ink bg-surface-soft p-4 open:bg-signature-cream transition">
+        <summary class="font-display font-black text-sm sm:text-base text-ink cursor-pointer list-none flex items-center justify-between gap-2">
+          <span>Is Vpad really 100% free and offline-capable?</span>
+          <span class="font-mono text-xs px-2 py-0.5 rounded border border-ink bg-canvas-pure group-open:rotate-45 transition">+</span>
+        </summary>
+        <p class="text-xs sm:text-sm text-body mt-2.5 leading-relaxed">
+          Yes. The desktop agent runs <code class="font-mono text-xs">faster-whisper</code> locally on your CPU with zero subscription fees, and the web Audio Transcriber includes a browser-local Moonshine-Tiny (~35 MB) mode that caches in your browser and runs without an API key or server upload.
+        </p>
+      </details>
+
+      <details class="group rounded-xl border-2 border-ink bg-surface-soft p-4 open:bg-signature-cream transition">
+        <summary class="font-display font-black text-sm sm:text-base text-ink cursor-pointer list-none flex items-center justify-between gap-2">
+          <span>Does Vpad send my voice recordings to external servers?</span>
+          <span class="font-mono text-xs px-2 py-0.5 rounded border border-ink bg-canvas-pure group-open:rotate-45 transition">+</span>
+        </summary>
+        <p class="text-xs sm:text-sm text-body mt-2.5 leading-relaxed">
+          No. When using local Whisper on desktop or Moonshine-Tiny in the browser, audio never leaves your device. Even when you opt into BYOK Groq or OpenAI transcription, requests go directly from your browser or desktop using your own key—never through Vpad servers.
+        </p>
+      </details>
+
+      <details class="group rounded-xl border-2 border-ink bg-surface-soft p-4 open:bg-signature-cream transition">
+        <summary class="font-display font-black text-sm sm:text-base text-ink cursor-pointer list-none flex items-center justify-between gap-2">
+          <span>How do I sync my notes, tasks, and dictations between laptop and mobile?</span>
+          <span class="font-mono text-xs px-2 py-0.5 rounded border border-ink bg-canvas-pure group-open:rotate-45 transition">+</span>
+        </summary>
+        <p class="text-xs sm:text-sm text-body mt-2.5 leading-relaxed">
+          Open <a href="/auth/login" class="underline font-bold text-ink">Sync Setup</a> to create or paste a personal Sync Key. Your notes, tasks, snippets, AI modes, and history stay cached local-first in IndexedDB and sync across devices via Cloudflare Workers KV.
+        </p>
+      </details>
+
+      <details class="group rounded-xl border-2 border-ink bg-surface-soft p-4 open:bg-signature-cream transition">
+        <summary class="font-display font-black text-sm sm:text-base text-ink cursor-pointer list-none flex items-center justify-between gap-2">
+          <span>Which operating systems and apps does Vpad desktop support?</span>
+          <span class="font-mono text-xs px-2 py-0.5 rounded border border-ink bg-canvas-pure group-open:rotate-45 transition">+</span>
+        </summary>
+        <p class="text-xs sm:text-sm text-body mt-2.5 leading-relaxed">
+          Vpad works on Linux (X11 &amp; Wayland), macOS, and Windows. Press <kbd class="px-1.5 py-0.5 bg-signature-yellow border border-ink rounded font-mono text-xs">Ctrl + Space</kbd> to dictate directly into VS Code, terminals, browsers, Slack, or any active text field.
+        </p>
+      </details>
+    </div>
+  </section>
+
+  <script type="application/ld+json" set:html={JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: 'Is Vpad really 100% free and offline-capable?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Yes. The desktop agent runs faster-whisper locally on your CPU with zero subscription fees, and the web Audio Transcriber includes a browser-local Moonshine-Tiny (~35 MB) mode that caches in your browser and runs without an API key or server upload.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Does Vpad send my voice recordings to external servers?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'No. When using local Whisper on desktop or Moonshine-Tiny in the browser, audio never leaves your device. Even when you opt into BYOK Groq or OpenAI transcription, requests go directly from your browser or desktop using your own key—never through Vpad servers.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'How do I sync my notes, tasks, and dictations between laptop and mobile?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Open Sync Setup to create or paste a personal Sync Key. Your notes, tasks, snippets, AI modes, and history stay cached local-first in IndexedDB and sync across devices via Cloudflare Workers KV.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Which operating systems and apps does Vpad desktop support?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Vpad works on Linux (X11 and Wayland), macOS, and Windows. Press Ctrl + Space to dictate directly into VS Code, terminals, browsers, Slack, or any active text field.',
+        },
+      },
+    ],
+  })} />
 </Base>
 
 <script>
