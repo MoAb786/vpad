@@ -8,6 +8,7 @@ const PAGES = [
   '/projects/',
   '/snippets/',
   '/modes/',
+  '/transcribe/',
   '/settings/',
   '/about/',
   '/privacy/',

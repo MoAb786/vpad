@@ -104,6 +104,30 @@ import SyncStatus from '../components/SyncStatus.astro';
     </div>
   </div>
 
+  <!-- Productivity Stats & Time Saved Widget -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+    <div class="bg-canvas-pure border-2 border-ink rounded-2xl p-4 shadow-editorial-pop-sm">
+      <div class="text-[11px] font-mono font-bold uppercase tracking-wider text-muted">Words Dictated</div>
+      <div id="stat-words" class="text-2xl sm:text-3xl font-display font-black text-ink mt-1">0</div>
+      <div class="text-[11px] font-medium text-body mt-0.5">Across cached sessions</div>
+    </div>
+    <div class="bg-signature-yellow border-2 border-ink rounded-2xl p-4 shadow-editorial-pop-sm">
+      <div class="text-[11px] font-mono font-bold uppercase tracking-wider text-ink/80">Est. Time Saved</div>
+      <div id="stat-time-saved" class="text-2xl sm:text-3xl font-display font-black text-ink mt-1">0 min</div>
+      <div class="text-[11px] font-medium text-ink/80 mt-0.5">130 WPM voice vs 40 WPM typing</div>
+    </div>
+    <div class="bg-canvas-pure border-2 border-ink rounded-2xl p-4 shadow-editorial-pop-sm">
+      <div class="text-[11px] font-mono font-bold uppercase tracking-wider text-muted">Notes Saved</div>
+      <div id="stat-notes" class="text-2xl sm:text-3xl font-display font-black text-ink mt-1">0</div>
+      <div class="text-[11px] font-medium text-body mt-0.5">Local-first &amp; synced</div>
+    </div>
+    <div class="bg-signature-cyan/30 border-2 border-ink rounded-2xl p-4 shadow-editorial-pop-sm">
+      <div class="text-[11px] font-mono font-bold uppercase tracking-wider text-ink/80">Tasks Completed</div>
+      <div id="stat-tasks" class="text-2xl sm:text-3xl font-display font-black text-ink mt-1">0</div>
+      <div class="text-[11px] font-medium text-ink/80 mt-0.5">From your Tasks board</div>
+    </div>
+  </div>
+
   <!-- Quick Note Pad with Warm Editorial Frame -->
   <div id="notepad" class="bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-8 shadow-editorial-pop mb-12">
     <div class="flex items-center justify-between mb-4 border-b-2 border-hairline-soft pb-4">
@@ -262,7 +286,12 @@ import SyncStatus from '../components/SyncStatus.astro';
 </Base>
 
 <script>
-  import { getCachedTranscriptions, type CachedTranscription } from '../lib/idb';
+  import {
+    getCachedNotes,
+    getCachedTasks,
+    getCachedTranscriptions,
+    type CachedTranscription,
+  } from '../lib/idb';
   import {
     syncWithCloud,
     saveNoteLocalFirst,
@@ -510,5 +539,35 @@ import SyncStatus from '../components/SyncStatus.astro';
     }
   });
 
+  async function renderStats() {
+    const [allTrans, allNotes, allTasks] = await Promise.all([
+      getCachedTranscriptions(500),
+      getCachedNotes(),
+      getCachedTasks(),
+    ]);
+    const totalWords = allTrans.reduce((acc, t) => {
+      const w = t.text.trim() ? t.text.trim().split(/\s+/).length : 0;
+      return acc + w;
+    }, 0);
+    const savedMinutes = Math.max(0, Math.round(totalWords * (1 / 40 - 1 / 130)));
+    const doneTasks = allTasks.filter((t) => Boolean(t.completed)).length;
+
+    const wordsEl = document.getElementById('stat-words');
+    const timeEl = document.getElementById('stat-time-saved');
+    const notesEl = document.getElementById('stat-notes');
+    const tasksEl = document.getElementById('stat-tasks');
+
+    if (wordsEl) wordsEl.textContent = totalWords.toLocaleString();
+    if (timeEl) {
+      timeEl.textContent =
+        savedMinutes >= 60
+          ? `${(savedMinutes / 60).toFixed(1)} hrs`
+          : `${savedMinutes} min`;
+    }
+    if (notesEl) notesEl.textContent = String(allNotes.length);
+    if (tasksEl) tasksEl.textContent = `${doneTasks}/${allTasks.length}`;
+  }
+
   loadRecent();
+  renderStats();
 </script>

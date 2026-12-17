@@ -1,0 +1,314 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Audio File Transcriber — Free MP3, WAV & Voice Memo to Text"
+  description="Transcribe MP3, WAV, M4A, and WebM audio files or record voice memos directly in your browser with Whisper. Apply voice snippets and save to Notes."
+  activeNav="transcribe"
+>
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+    <div>
+      <div class="inline-block px-2.5 py-1 rounded bg-signature-mint text-ink text-xs font-mono font-bold uppercase tracking-wider mb-2 border-2 border-ink shadow-editorial-pop-sm">
+        Browser Audio &amp; Meeting Transcriber
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">Audio File Transcriber</h1>
+      <p class="text-sm text-body mt-1 font-medium">
+        Drop an audio file or record a voice memo, transcribe with Whisper, and save straight to Notes or History.
+      </p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
+    <!-- Left: Upload / Record + Engine -->
+    <div class="lg:col-span-5 space-y-5">
+      <div
+        id="drop-zone"
+        class="bg-signature-cream border-2 border-dashed border-ink rounded-2xl p-6 text-center shadow-editorial-pop cursor-pointer hover:bg-signature-yellow/40 transition"
+      >
+        <input id="audio-file-input" type="file" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg" class="hidden" />
+        <div class="w-12 h-12 rounded-xl bg-signature-coral border-2 border-ink text-white flex items-center justify-center mx-auto mb-3 shadow-editorial-pop-sm">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+        </div>
+        <div class="font-display font-black text-base text-ink">Drop audio file here</div>
+        <p class="text-xs text-body mt-1">MP3, WAV, M4A, WebM, OGG (up to 25 MB)</p>
+        <div id="selected-file-label" class="mt-3 text-xs font-mono font-bold text-ink hidden"></div>
+      </div>
+
+      <!-- Or Record Directly -->
+      <div class="bg-canvas-pure border-2 border-ink rounded-2xl p-5 shadow-editorial-pop space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-ink">Or Record Voice Memo</span>
+          <span id="rec-timer" class="text-xs font-mono font-bold text-muted">00:00</span>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button
+            id="rec-toggle-btn"
+            type="button"
+            class="flex-1 px-4 py-2.5 rounded-xl bg-signature-coral hover:bg-ink text-white text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition"
+          >
+            Start Recording
+          </button>
+        </div>
+        <audio id="audio-preview" controls class="w-full hidden mt-2"></audio>
+      </div>
+
+      <!-- Engine Settings -->
+      <div class="bg-canvas-pure border-2 border-ink rounded-2xl p-5 shadow-editorial-pop space-y-3">
+        <label for="stt-engine-select" class="block text-xs font-bold uppercase tracking-wider text-ink">
+          Transcription Engine (BYOK)
+        </label>
+        <select
+          id="stt-engine-select"
+          class="w-full px-3.5 py-2 rounded-xl bg-surface-soft border-2 border-ink text-xs font-bold text-ink"
+        >
+          <option value="groq">Groq Whisper (whisper-large-v3-turbo)</option>
+          <option value="openai">OpenAI Whisper (whisper-1)</option>
+        </select>
+        <input
+          id="stt-api-key"
+          type="password"
+          placeholder="Paste Groq or OpenAI API key (stored locally)..."
+          class="w-full px-3.5 py-2 rounded-xl bg-surface-soft border-2 border-ink text-xs font-bold text-ink placeholder:text-muted"
+        />
+        <button
+          id="transcribe-btn"
+          type="button"
+          class="w-full px-5 py-2.5 rounded-xl bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition"
+        >
+          Transcribe Audio →
+        </button>
+        <div id="transcribe-status" class="text-xs font-mono font-bold text-muted text-center"></div>
+      </div>
+    </div>
+
+    <!-- Right: Transcript Output -->
+    <div class="lg:col-span-7 bg-canvas-pure border-2 border-ink rounded-2xl p-5 sm:p-6 shadow-editorial-pop flex flex-col">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h2 class="font-display font-black text-lg text-ink">Transcript</h2>
+        <span id="word-count-badge" class="px-2.5 py-0.5 rounded bg-signature-yellow border border-ink text-xs font-mono font-bold text-ink">
+          0 words
+        </span>
+      </div>
+      <textarea
+        id="transcript-output"
+        rows="13"
+        placeholder="Your transcribed audio will appear here. Your Snippets & Replacements are applied automatically..."
+        class="w-full flex-1 px-4 py-3 rounded-xl bg-surface-soft border-2 border-ink text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-signature-mint resize-y leading-relaxed"
+      ></textarea>
+
+      <div class="flex flex-wrap items-center gap-2.5 mt-4">
+        <button
+          id="copy-transcript-btn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-canvas-pure hover:bg-signature-yellow text-ink text-xs font-bold border-2 border-ink shadow-editorial-pop-sm transition"
+        >
+          Copy Text
+        </button>
+        <button
+          id="save-transcript-note-btn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-signature-mint hover:bg-ink hover:text-white text-ink text-xs font-bold border-2 border-ink shadow-editorial-pop-sm transition"
+        >
+          Save as Note
+        </button>
+        <button
+          id="save-transcript-history-btn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-signature-cyan hover:bg-ink hover:text-white text-ink text-xs font-bold border-2 border-ink shadow-editorial-pop-sm transition"
+        >
+          Save to History
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    import { cacheTranscriptions, getCachedDictionary } from '../lib/idb';
+    import {
+      applyDictionaryToText,
+      getDefaultDictionary,
+      saveNoteLocalFirst,
+      syncWithCloud,
+    } from '../lib/cloud';
+
+    let activeBlob: Blob | null = null;
+    let activeFileName = 'recording.webm';
+    let mediaRecorder: MediaRecorder | null = null;
+    let recChunks: BlobPart[] = [];
+    let recInterval: number | null = null;
+    let recSeconds = 0;
+
+    const dropZone = document.getElementById('drop-zone')!;
+    const fileInput = document.getElementById('audio-file-input') as HTMLInputElement;
+    const fileLabel = document.getElementById('selected-file-label')!;
+    const audioPreview = document.getElementById('audio-preview') as HTMLAudioElement;
+    const recBtn = document.getElementById('rec-toggle-btn') as HTMLButtonElement;
+    const recTimer = document.getElementById('rec-timer')!;
+    const engineSel = document.getElementById('stt-engine-select') as HTMLSelectElement;
+    const apiKeyInput = document.getElementById('stt-api-key') as HTMLInputElement;
+    const transcribeBtn = document.getElementById('transcribe-btn') as HTMLButtonElement;
+    const statusEl = document.getElementById('transcribe-status')!;
+    const outputEl = document.getElementById('transcript-output') as HTMLTextAreaElement;
+    const wordBadge = document.getElementById('word-count-badge')!;
+
+    function updateWordCount() {
+      const words = outputEl.value.trim() ? outputEl.value.trim().split(/\s+/).length : 0;
+      wordBadge.textContent = `${words} word${words === 1 ? '' : 's'}`;
+    }
+
+    function setAudioFile(blob: Blob, name: string) {
+      activeBlob = blob;
+      activeFileName = name;
+      fileLabel.textContent = `Selected: ${name} (${(blob.size / (1024 * 1024)).toFixed(2)} MB)`;
+      fileLabel.classList.remove('hidden');
+      audioPreview.src = URL.createObjectURL(blob);
+      audioPreview.classList.remove('hidden');
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('bg-signature-yellow/50');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('bg-signature-yellow/50');
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('bg-signature-yellow/50');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) setAudioFile(file, file.name);
+    });
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (file) setAudioFile(file, file.name);
+    });
+
+    recBtn.addEventListener('click', async () => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        if (recInterval) clearInterval(recInterval);
+        recBtn.textContent = 'Start Recording';
+        recBtn.classList.remove('bg-ink');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0) recChunks.push(e.data);
+        };
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recChunks, { type: 'audio/webm' });
+          setAudioFile(blob, `voice-memo-${Date.now()}.webm`);
+          stream.getTracks().forEach((t) => t.stop());
+        };
+        mediaRecorder.start();
+        recSeconds = 0;
+        recTimer.textContent = '00:00';
+        recInterval = window.setInterval(() => {
+          recSeconds++;
+          const m = String(Math.floor(recSeconds / 60)).padStart(2, '0');
+          const s = String(recSeconds % 60).padStart(2, '0');
+          recTimer.textContent = `${m}:${s}`;
+        }, 1000);
+        recBtn.textContent = 'Stop Recording';
+        recBtn.classList.add('bg-ink');
+      } catch {
+        window.alert('Microphone permission denied or unavailable.');
+      }
+    });
+
+    function loadKeyForEngine() {
+      apiKeyInput.value = localStorage.getItem(`vpad_${engineSel.value}_key`) || '';
+    }
+    loadKeyForEngine();
+    engineSel.addEventListener('change', loadKeyForEngine);
+    apiKeyInput.addEventListener('input', () => {
+      localStorage.setItem(`vpad_${engineSel.value}_key`, apiKeyInput.value.trim());
+    });
+
+    transcribeBtn.addEventListener('click', async () => {
+      if (!activeBlob) {
+        window.alert('Please drop an audio file or record a voice memo first.');
+        return;
+      }
+      const key = apiKeyInput.value.trim();
+      if (!key) {
+        window.alert(`Please enter your ${engineSel.value.toUpperCase()} API key (stored locally in your browser).`);
+        return;
+      }
+
+      transcribeBtn.disabled = true;
+      statusEl.textContent = 'Uploading & transcribing...';
+
+      try {
+        const isGroq = engineSel.value === 'groq';
+        const url = isGroq
+          ? 'https://api.groq.com/openai/v1/audio/transcriptions'
+          : 'https://api.openai.com/v1/audio/transcriptions';
+        const form = new FormData();
+        form.append('file', activeBlob, activeFileName);
+        form.append('model', isGroq ? 'whisper-large-v3-turbo' : 'whisper-1');
+
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${key}` },
+          body: form,
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = (await res.json()) as { text?: string };
+        const dict = (await getCachedDictionary()) || getDefaultDictionary();
+        outputEl.value = applyDictionaryToText(data.text || '', dict);
+        updateWordCount();
+        statusEl.textContent = 'Transcription complete!';
+      } catch (err) {
+        statusEl.textContent = `Error: ${err instanceof Error ? err.message : 'Transcription failed'}`;
+      } finally {
+        transcribeBtn.disabled = false;
+      }
+    });
+
+    outputEl.addEventListener('input', updateWordCount);
+
+    document.getElementById('copy-transcript-btn')?.addEventListener('click', async () => {
+      if (!outputEl.value.trim()) return;
+      await navigator.clipboard.writeText(outputEl.value);
+      statusEl.textContent = 'Copied to clipboard!';
+    });
+
+    document.getElementById('save-transcript-note-btn')?.addEventListener('click', async () => {
+      const text = outputEl.value.trim();
+      if (!text) return;
+      await saveNoteLocalFirst({
+        title: `Transcript — ${activeFileName}`,
+        body: text,
+      });
+      statusEl.textContent = 'Saved as Note!';
+    });
+
+    document.getElementById('save-transcript-history-btn')?.addEventListener('click', async () => {
+      const text = outputEl.value.trim();
+      if (!text) return;
+      const now = new Date().toISOString();
+      await cacheTranscriptions([
+        {
+          id: crypto.randomUUID(),
+          text,
+          language: 'auto',
+          processing_mode: engineSel.value,
+          created_at: now,
+          updated_at: now,
+          sync_status: 'pending',
+        },
+      ]);
+      void syncWithCloud();
+      statusEl.textContent = 'Saved to History!';
+    });
+  </script>
+</Base>
