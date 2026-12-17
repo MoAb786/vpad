@@ -309,12 +309,14 @@ import Base from '../layouts/Base.astro';
 
     listEl.querySelectorAll('.copy-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
-        const text = decodeURIComponent((e.currentTarget as HTMLElement).getAttribute('data-copy-text') || '');
+        e.stopPropagation();
+        const button = e.currentTarget as HTMLElement;
+        const text = decodeURIComponent(button.getAttribute('data-copy-text') || '');
         navigator.clipboard.writeText(text);
-        const originalHtml = (e.currentTarget as HTMLElement).innerHTML;
-        (e.currentTarget as HTMLElement).innerHTML = '<span class="text-[10px] text-emerald-600 font-bold">✓</span>';
+        const originalHtml = button.innerHTML;
+        button.innerHTML = '<span class="text-[10px] text-emerald-600 font-bold">✓</span>';
         setTimeout(() => {
-          (e.currentTarget as HTMLElement).innerHTML = originalHtml;
+          button.innerHTML = originalHtml;
         }, 1200);
       });
     });
@@ -337,6 +339,7 @@ import Base from '../layouts/Base.astro';
 
     listEl.querySelectorAll('.delete-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const id = (e.currentTarget as HTMLElement).getAttribute('data-delete-id');
         if (!id) return;
         openConfirm('Delete this transcription?', 'This action will delete the transcription from your archive and cloud storage.', async () => {

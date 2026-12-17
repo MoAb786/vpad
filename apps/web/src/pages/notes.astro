@@ -554,18 +554,21 @@ import Base from '../layouts/Base.astro';
 
     gridEl.querySelectorAll('.copy-note-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
-        const text = decodeURIComponent((e.currentTarget as HTMLElement).getAttribute('data-copy-note') || '');
+        e.stopPropagation();
+        const button = e.currentTarget as HTMLElement;
+        const text = decodeURIComponent(button.getAttribute('data-copy-note') || '');
         navigator.clipboard.writeText(text);
-        const originalHtml = (e.currentTarget as HTMLElement).innerHTML;
-        (e.currentTarget as HTMLElement).innerHTML = '<span class="text-[10px] text-emerald-600 font-bold">✓</span>';
+        const originalHtml = button.innerHTML;
+        button.innerHTML = '<span class="text-[10px] text-emerald-600 font-bold">✓</span>';
         setTimeout(() => {
-          (e.currentTarget as HTMLElement).innerHTML = originalHtml;
+          button.innerHTML = originalHtml;
         }, 1200);
       });
     });
 
     gridEl.querySelectorAll('.play-audio-btn').forEach((btn) => {
       btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
         const button = e.currentTarget as HTMLButtonElement;
         const audioId = button.getAttribute('data-play-audio');
         if (!audioId) return;

@@ -206,83 +206,102 @@ import SyncStatus from '../components/SyncStatus.astro';
     </div>
   </div>
 
-  <!-- Live Transcriptions Stream -->
-  <div>
-    <div class="flex items-center justify-between mb-5">
-      <div class="flex items-center gap-3">
-        <h2 class="text-2xl font-display font-black text-ink">Recent Transcriptions</h2>
-        <span id="transcript-count" class="px-2.5 py-0.5 rounded-full bg-signature-yellow border-2 border-ink text-ink text-xs font-mono font-black shadow-editorial-pop-sm">...</span>
+  <!-- Workspace & Productivity Tools Showcase (SEO & Quick Access) -->
+  <section class="mb-12" aria-labelledby="tools-showcase-heading">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+      <div>
+        <div class="inline-block px-2.5 py-0.5 rounded bg-signature-yellow border border-ink text-[11px] font-mono font-bold uppercase tracking-wider text-ink mb-1.5">
+          All-in-One Voice Workspace
+        </div>
+        <h2 id="tools-showcase-heading" class="text-2xl sm:text-3xl font-display font-black text-ink tracking-tight">
+          Voice Dictation, Tasks &amp; AI Productivity Tools
+        </h2>
+        <p class="text-xs sm:text-sm text-body mt-1 font-medium">
+          Everything you need to capture speech, transcribe audio files, expand voice snippets, and organize tasks local-first.
+        </p>
       </div>
-      <a href="/history" class="px-3 py-1.5 rounded-lg border-2 border-ink bg-canvas-pure text-xs font-bold text-ink hover:bg-signature-peach shadow-editorial-pop-sm flex items-center gap-1 transition">
-        <span>View Full Archive</span>
-        <span>→</span>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <a href="/tasks" class="group bg-canvas-pure hover:bg-signature-cyan/20 border-2 border-ink rounded-2xl p-5 shadow-editorial-pop transition flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-signature-cyan border border-ink text-[10px] font-mono font-black uppercase text-ink">Kanban Board</span>
+            <span class="text-sm font-black text-ink group-hover:translate-x-0.5 transition">→</span>
+          </div>
+          <h3 class="font-display font-black text-lg text-ink">Tasks &amp; Groups</h3>
+          <p class="text-xs text-body mt-1.5 leading-relaxed">
+            Google Tasks–style drag-and-drop task lists, pinned groups, custom sorting, and instant sync across devices.
+          </p>
+        </div>
+      </a>
+
+      <a href="/transcribe" class="group bg-canvas-pure hover:bg-signature-mint/25 border-2 border-ink rounded-2xl p-5 shadow-editorial-pop transition flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-signature-mint border border-ink text-[10px] font-mono font-black uppercase text-ink">Audio to Text</span>
+            <span class="text-sm font-black text-ink group-hover:translate-x-0.5 transition">→</span>
+          </div>
+          <h3 class="font-display font-black text-lg text-ink">Audio File Transcriber</h3>
+          <p class="text-xs text-body mt-1.5 leading-relaxed">
+            Transcribe MP3, WAV, M4A, or browser voice memos via free Groq Whisper or lightweight local Moonshine AI.
+          </p>
+        </div>
+      </a>
+
+      <a href="/snippets" class="group bg-canvas-pure hover:bg-signature-yellow/35 border-2 border-ink rounded-2xl p-5 shadow-editorial-pop transition flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-signature-yellow border border-ink text-[10px] font-mono font-black uppercase text-ink">Text Expander</span>
+            <span class="text-sm font-black text-ink group-hover:translate-x-0.5 transition">→</span>
+          </div>
+          <h3 class="font-display font-black text-lg text-ink">Snippets &amp; Dictionary</h3>
+          <p class="text-xs text-body mt-1.5 leading-relaxed">
+            Define custom speech vocabulary, word replacements, and voice snippets with 1-click desktop dictionary export.
+          </p>
+        </div>
+      </a>
+
+      <a href="/modes" class="group bg-canvas-pure hover:bg-signature-peach/35 border-2 border-ink rounded-2xl p-5 shadow-editorial-pop transition flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-signature-peach border border-ink text-[10px] font-mono font-black uppercase text-ink">Prompt Templates</span>
+            <span class="text-sm font-black text-ink group-hover:translate-x-0.5 transition">→</span>
+          </div>
+          <h3 class="font-display font-black text-lg text-ink">AI Modes &amp; Formatting</h3>
+          <p class="text-xs text-body mt-1.5 leading-relaxed">
+            Transform raw speech into polished emails, bullet summaries, meeting action items, or code comments.
+          </p>
+        </div>
+      </a>
+
+      <a href="/notes" class="group bg-canvas-pure hover:bg-signature-lilac/35 border-2 border-ink rounded-2xl p-5 shadow-editorial-pop transition flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-signature-lilac border border-ink text-[10px] font-mono font-black uppercase text-ink">Notes &amp; Audio</span>
+            <span class="text-sm font-black text-ink group-hover:translate-x-0.5 transition">→</span>
+          </div>
+          <h3 class="font-display font-black text-lg text-ink">Smart Notes &amp; Projects</h3>
+          <p class="text-xs text-body mt-1.5 leading-relaxed">
+            Pin priority notes, attach voice recordings, filter by project workspace, and search across all your ideas.
+          </p>
+        </div>
+      </a>
+
+      <a href="/history" class="group bg-signature-cream hover:bg-signature-peach/30 border-2 border-ink rounded-2xl p-5 shadow-editorial-pop transition flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-0.5 rounded bg-canvas-pure border border-ink text-[10px] font-mono font-black uppercase text-ink">Archive</span>
+            <span id="dashboard-history-badge" class="px-2 py-0.5 rounded-full bg-ink text-white text-[10px] font-mono font-bold">0 saved</span>
+          </div>
+          <h3 class="font-display font-black text-lg text-ink">Transcriptions History</h3>
+          <p class="text-xs text-body mt-1.5 leading-relaxed">
+            All your voice dictations and transcripts are saved in the History page with full search and project tagging.
+          </p>
+        </div>
       </a>
     </div>
-
-    <div id="transcription-list" class="space-y-4">
-      <div class="text-center py-12 text-muted text-sm border-2 border-dashed border-ink rounded-2xl bg-canvas-pure">
-        Connecting to local & cloud sync…
-      </div>
-    </div>
-  </div>
-
-  <!-- Read / Preview Transcription Popup Modal -->
-  <div
-    id="read-transcript-modal"
-    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-ink/40 backdrop-blur-sm"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="read-transcript-title"
-  >
-    <div class="bg-canvas-pure border-2 border-ink rounded-2xl shadow-editorial-pop max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
-      <div class="shrink-0 px-6 pt-5 pb-4 border-b-2 border-ink/15 bg-signature-cream/60 flex items-center justify-between gap-4">
-        <div class="min-w-0 flex items-center gap-2.5 flex-wrap">
-          <span id="read-transcript-title" class="font-mono font-black text-ink text-sm"></span>
-          <span id="read-transcript-lang" class="px-2 py-0.5 rounded bg-signature-yellow border border-ink font-mono text-[10px] uppercase font-bold text-ink"></span>
-        </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button
-            id="read-transcript-copy-btn"
-            type="button"
-            class="px-2.5 py-1.5 bg-canvas-pure hover:bg-white text-ink text-xs font-bold rounded-lg border border-ink transition shadow-editorial-pop-sm"
-          >
-            Copy
-          </button>
-          <button
-            id="close-read-transcript-btn"
-            type="button"
-            class="px-2.5 py-1.5 bg-canvas-pure hover:bg-surface-soft text-ink text-xs font-mono font-bold rounded-lg border border-ink transition shadow-editorial-pop-sm"
-          >
-            ✕
-          </button>
-        </div>
-      </div>
-      <div class="flex-1 min-h-0 overflow-y-auto px-6 py-5">
-        <p id="read-transcript-body" class="text-ink text-sm sm:text-base leading-relaxed whitespace-pre-wrap break-words font-medium"></p>
-      </div>
-      <div class="shrink-0 px-6 py-3 border-t-2 border-ink/15 bg-signature-cream/40 flex items-center justify-between text-[11px] font-mono font-bold text-ink/80">
-        <span id="read-transcript-status"></span>
-        <span id="read-transcript-stats"></span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Custom Confirmation Dialog (Replaces native browser Chrome popup) -->
-  <div id="confirm-dialog" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm">
-    <div class="bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-7 shadow-editorial-pop max-w-sm w-full">
-      <div class="w-10 h-10 rounded-xl bg-signature-coral text-white flex items-center justify-center mb-3 border-2 border-ink shadow-editorial-pop-sm">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-        </svg>
-      </div>
-      <h3 id="confirm-title" class="font-display font-black text-ink text-lg">Delete transcription?</h3>
-      <p id="confirm-desc" class="text-xs text-muted mt-1 leading-relaxed">This action will remove the transcription from your archive.</p>
-      <div class="mt-6 flex justify-end gap-2.5">
-        <button id="confirm-cancel-btn" class="px-4 py-2 bg-canvas-pure hover:bg-surface-soft border-2 border-ink text-xs font-bold text-ink rounded-xl shadow-editorial-pop-sm">Cancel</button>
-        <button id="confirm-ok-btn" class="px-5 py-2 bg-signature-coral hover:bg-signature-coral-dark text-white text-xs font-bold uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm">Delete</button>
-      </div>
-    </div>
-  </div>
+  </section>
 </Base>
 
 <script>
@@ -290,208 +309,11 @@ import SyncStatus from '../components/SyncStatus.astro';
     getCachedNotes,
     getCachedTasks,
     getCachedTranscriptions,
-    type CachedTranscription,
   } from '../lib/idb';
   import {
     syncWithCloud,
     saveNoteLocalFirst,
-    deleteTranscriptionLocalFirst,
-    escapeHtml,
   } from '../lib/cloud';
-
-  let localCache: CachedTranscription[] = [];
-  let confirmCallback: (() => Promise<void>) | null = null;
-
-  const confirmModal = document.getElementById('confirm-dialog');
-  const confirmTitle = document.getElementById('confirm-title');
-  const confirmDesc = document.getElementById('confirm-desc');
-  const confirmCancel = document.getElementById('confirm-cancel-btn');
-  const confirmOk = document.getElementById('confirm-ok-btn');
-
-  function openConfirm(title: string, desc: string, onOk: () => Promise<void>) {
-    if (confirmTitle) confirmTitle.textContent = title;
-    if (confirmDesc) confirmDesc.textContent = desc;
-    confirmCallback = onOk;
-    confirmModal?.classList.remove('hidden');
-  }
-
-  confirmCancel?.addEventListener('click', () => {
-    confirmModal?.classList.add('hidden');
-    confirmCallback = null;
-  });
-
-  confirmOk?.addEventListener('click', async () => {
-    confirmModal?.classList.add('hidden');
-    if (confirmCallback) {
-      await confirmCallback();
-      confirmCallback = null;
-    }
-  });
-
-  function renderRecent(items: CachedTranscription[]) {
-    const listEl = document.getElementById('transcription-list');
-    const countEl = document.getElementById('transcript-count');
-    if (!listEl) return;
-
-    const visible = items.slice(0, 5);
-    if (countEl) countEl.textContent = `${visible.length}`;
-
-    if (!visible || visible.length === 0) {
-      listEl.innerHTML = `
-        <div class="text-center py-12 text-muted text-sm border-2 border-dashed border-ink rounded-2xl bg-canvas-pure p-8">
-          <p class="font-bold text-ink">No voice dictations recorded yet.</p>
-          <p class="text-xs text-muted mt-1">Focus any text field on your desktop and press <kbd class="px-1.5 py-0.5 bg-surface-soft border border-ink font-mono font-bold rounded text-ink">Ctrl + Space</kbd> to begin.</p>
-        </div>
-      `;
-      return;
-    }
-
-    listEl.innerHTML = visible.map((item) => `
-      <div id="card-${escapeHtml(item.id)}" data-preview-transcript="${escapeHtml(item.id)}" class="transcript-card cursor-pointer border-2 border-ink bg-canvas-pure hover:bg-surface-soft/40 rounded-2xl p-6 transition shadow-editorial-pop group">
-        <div class="flex items-center justify-between text-xs text-muted mb-3">
-          <div class="flex items-center gap-2.5">
-            <span class="w-2.5 h-2.5 rounded-full ${item.sync_status === 'synced' ? 'bg-emerald-500' : 'bg-amber-400'} border border-ink"></span>
-            <span class="font-mono font-bold text-ink">${new Date(item.created_at).toLocaleString()}</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-signature-yellow border border-ink font-mono text-[10px] uppercase font-bold text-ink shadow-editorial-pop-sm">${escapeHtml(item.language || 'en')}</span>
-            <button
-              data-preview-btn="${escapeHtml(item.id)}"
-              title="Read full transcription"
-              class="preview-transcript-btn text-ink hover:bg-signature-cream p-1.5 rounded-lg border border-ink bg-canvas-pure transition shadow-editorial-pop-sm"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
-              </svg>
-            </button>
-            <button
-              data-copy-text="${encodeURIComponent(item.text)}"
-              title="Copy to clipboard"
-              class="copy-btn text-ink hover:bg-signature-cream p-1.5 rounded-lg border border-ink bg-canvas-pure transition shadow-editorial-pop-sm"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
-              </svg>
-            </button>
-            <button
-              data-delete-id="${escapeHtml(item.id)}"
-              title="Delete transcript"
-              class="recent-delete-btn text-white bg-signature-coral hover:bg-signature-coral-dark p-1.5 rounded-lg border border-ink transition shadow-editorial-pop-sm"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <p class="text-ink text-base font-medium leading-relaxed whitespace-pre-wrap line-clamp-4">${escapeHtml(item.text)}</p>
-      </div>
-    `).join('');
-
-    listEl.querySelectorAll('.transcript-card').forEach((card) => {
-      card.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement | null)?.closest('button, a')) return;
-        const id = card.getAttribute('data-preview-transcript');
-        if (id) openTranscriptModal(id);
-      });
-    });
-
-    listEl.querySelectorAll('.preview-transcript-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const id = (e.currentTarget as HTMLElement).getAttribute('data-preview-btn');
-        if (id) openTranscriptModal(id);
-      });
-    });
-
-    listEl.querySelectorAll('.copy-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        const text = decodeURIComponent((e.currentTarget as HTMLElement).getAttribute('data-copy-text') || '');
-        navigator.clipboard.writeText(text);
-        const originalHtml = (e.currentTarget as HTMLElement).innerHTML;
-        (e.currentTarget as HTMLElement).innerHTML = '<span class="text-[10px] text-emerald-600 font-bold">✓</span>';
-        setTimeout(() => {
-          (e.currentTarget as HTMLElement).innerHTML = originalHtml;
-        }, 1200);
-      });
-    });
-
-    listEl.querySelectorAll('.recent-delete-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        const id = (e.currentTarget as HTMLElement).getAttribute('data-delete-id');
-        if (!id) return;
-        openConfirm('Delete this transcription?', 'This action will delete the transcription from your recent dictations.', async () => {
-          await deleteTranscriptionLocalFirst(id);
-          localCache = localCache.filter((t) => t.id !== id);
-          renderRecent(localCache);
-        });
-      });
-    });
-  }
-
-  let activeTranscriptText = '';
-  function openTranscriptModal(id: string) {
-    const item = localCache.find((t) => t.id === id);
-    if (!item) return;
-    activeTranscriptText = item.text;
-    const titleEl = document.getElementById('read-transcript-title');
-    const langEl = document.getElementById('read-transcript-lang');
-    const bodyEl = document.getElementById('read-transcript-body');
-    const statusEl = document.getElementById('read-transcript-status');
-    const statsEl = document.getElementById('read-transcript-stats');
-
-    if (titleEl) titleEl.textContent = new Date(item.created_at).toLocaleString();
-    if (langEl) langEl.textContent = item.language || 'en';
-    if (bodyEl) bodyEl.textContent = item.text;
-    if (statusEl) statusEl.textContent = item.sync_status === 'synced' ? '● Synced' : '● Local pending';
-    if (statsEl) {
-      const words = item.text.trim() ? item.text.trim().split(/\s+/).length : 0;
-      statsEl.textContent = `${words} words · ${item.text.length} chars`;
-    }
-    document.getElementById('read-transcript-modal')?.classList.remove('hidden');
-    document.body.classList.add('overflow-hidden');
-  }
-
-  function closeTranscriptModal() {
-    document.getElementById('read-transcript-modal')?.classList.add('hidden');
-    document.body.classList.remove('overflow-hidden');
-  }
-
-  document.getElementById('close-read-transcript-btn')?.addEventListener('click', closeTranscriptModal);
-  document.getElementById('read-transcript-modal')?.addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) closeTranscriptModal();
-  });
-  document.getElementById('read-transcript-copy-btn')?.addEventListener('click', (e) => {
-    if (!activeTranscriptText) return;
-    navigator.clipboard.writeText(activeTranscriptText);
-    const btn = e.currentTarget as HTMLButtonElement;
-    const orig = btn.textContent;
-    btn.textContent = '✓ Copied';
-    setTimeout(() => { btn.textContent = orig; }, 1200);
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !document.getElementById('read-transcript-modal')?.classList.contains('hidden')) {
-      closeTranscriptModal();
-    }
-  });
-
-  async function loadRecent() {
-    // 1. Render immediately from local IndexedDB (never block on network)
-    try {
-      localCache = await getCachedTranscriptions(5);
-    } catch {
-      localCache = [];
-    }
-    renderRecent(localCache);
-
-    // 2. Background sync with Cloudflare KV
-    const synced = await syncWithCloud();
-    if (synced) {
-      localCache = await getCachedTranscriptions(5);
-      renderRecent(localCache);
-    }
-  }
 
   // Notepad handlers
   const bodyInput = document.getElementById('notepad-body') as HTMLTextAreaElement;
@@ -556,6 +378,7 @@ import SyncStatus from '../components/SyncStatus.astro';
     const timeEl = document.getElementById('stat-time-saved');
     const notesEl = document.getElementById('stat-notes');
     const tasksEl = document.getElementById('stat-tasks');
+    const histBadge = document.getElementById('dashboard-history-badge');
 
     if (wordsEl) wordsEl.textContent = totalWords.toLocaleString();
     if (timeEl) {
@@ -566,8 +389,16 @@ import SyncStatus from '../components/SyncStatus.astro';
     }
     if (notesEl) notesEl.textContent = String(allNotes.length);
     if (tasksEl) tasksEl.textContent = `${doneTasks}/${allTasks.length}`;
+    if (histBadge) histBadge.textContent = `${allTrans.length} saved`;
   }
 
-  loadRecent();
-  renderStats();
+  async function initDashboard() {
+    await renderStats();
+    const synced = await syncWithCloud();
+    if (synced) {
+      await renderStats();
+    }
+  }
+
+  initDashboard();
 </script>

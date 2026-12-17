@@ -56,22 +56,31 @@ import Base from '../layouts/Base.astro';
 
       <!-- Engine Settings -->
       <div class="bg-canvas-pure border-2 border-ink rounded-2xl p-5 shadow-editorial-pop space-y-3">
-        <label for="stt-engine-select" class="block text-xs font-bold uppercase tracking-wider text-ink">
-          Transcription Engine (BYOK)
-        </label>
+        <div class="flex items-center justify-between gap-2">
+          <label for="stt-engine-select" class="block text-xs font-bold uppercase tracking-wider text-ink">
+            Transcription Engine
+          </label>
+          <a href="/settings" class="text-[11px] font-bold underline text-ink hover:text-signature-coral">Saved in Settings</a>
+        </div>
         <select
           id="stt-engine-select"
           class="w-full px-3.5 py-2 rounded-xl bg-surface-soft border-2 border-ink text-xs font-bold text-ink"
         >
-          <option value="groq">Groq Whisper (whisper-large-v3-turbo)</option>
-          <option value="openai">OpenAI Whisper (whisper-1)</option>
+          <option value="groq">Groq Whisper (Free API · Fastest)</option>
+          <option value="moonshine">Browser Local (Moonshine-Tiny · No Key, ~35 MB)</option>
+          <option value="openai">OpenAI Whisper (Optional · Paid API)</option>
         </select>
-        <input
-          id="stt-api-key"
-          type="password"
-          placeholder="Paste Groq or OpenAI API key (stored locally)..."
-          class="w-full px-3.5 py-2 rounded-xl bg-surface-soft border-2 border-ink text-xs font-bold text-ink placeholder:text-muted"
-        />
+        <div id="stt-key-wrap" class="space-y-1.5">
+          <input
+            id="stt-api-key"
+            type="password"
+            placeholder="Paste API key (auto-saved locally)..."
+            class="w-full px-3.5 py-2 rounded-xl bg-surface-soft border-2 border-ink text-xs font-bold text-ink placeholder:text-muted"
+          />
+          <p id="stt-engine-hint" class="text-[11px] text-muted font-medium">
+            Free &amp; instant via Groq. <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="underline font-bold text-ink">Get a free key →</a>
+          </p>
+        </div>
         <button
           id="transcribe-btn"
           type="button"
@@ -124,6 +133,31 @@ import Base from '../layouts/Base.astro';
     </div>
   </div>
 
+  <!-- Free Groq API Key Guide Box -->
+  <section class="bg-signature-cream border-2 border-ink rounded-2xl p-5 sm:p-6 shadow-editorial-pop mb-8">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="max-w-2xl">
+        <div class="inline-block px-2.5 py-0.5 rounded bg-signature-mint border border-ink text-[11px] font-mono font-bold uppercase text-ink mb-2">
+          Free &amp; Zero-Setup Guide
+        </div>
+        <h2 class="font-display font-black text-lg text-ink">How to get a free Groq Whisper API Key (30 seconds)</h2>
+        <ol class="text-xs text-body mt-2 space-y-1 list-decimal list-inside font-medium">
+          <li>Open <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="underline font-bold text-ink">console.groq.com/keys</a> and sign in with Google or GitHub (free tier included, no credit card required).</li>
+          <li>Click <strong>Create API Key</strong>, copy the <code class="font-mono bg-canvas-pure px-1 rounded border border-ink/30">gsk_...</code> key, and paste it above (or save it once in <a href="/settings" class="underline font-bold text-ink">Settings</a>).</li>
+          <li>Prefer 100% offline with no account? Choose <strong>Browser Local (Moonshine-Tiny · ~35 MB)</strong> above — it downloads once directly into your browser cache.</li>
+        </ol>
+      </div>
+      <a
+        href="https://console.groq.com/keys"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="shrink-0 px-5 py-3 rounded-xl bg-signature-yellow hover:bg-signature-coral hover:text-white text-ink text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition text-center"
+      >
+        Get Free Groq Key ↗
+      </a>
+    </div>
+  </section>
+
   <script>
     import { cacheTranscriptions, getCachedDictionary } from '../lib/idb';
     import {
@@ -147,11 +181,14 @@ import Base from '../layouts/Base.astro';
     const recBtn = document.getElementById('rec-toggle-btn') as HTMLButtonElement;
     const recTimer = document.getElementById('rec-timer')!;
     const engineSel = document.getElementById('stt-engine-select') as HTMLSelectElement;
+    const keyWrap = document.getElementById('stt-key-wrap')!;
+    const engineHint = document.getElementById('stt-engine-hint')!;
     const apiKeyInput = document.getElementById('stt-api-key') as HTMLInputElement;
     const transcribeBtn = document.getElementById('transcribe-btn') as HTMLButtonElement;
     const statusEl = document.getElementById('transcribe-status')!;
     const outputEl = document.getElementById('transcript-output') as HTMLTextAreaElement;
     const wordBadge = document.getElementById('word-count-badge')!;
+    let moonshinePipe: any = null;
 
     function updateWordCount() {
       const words = outputEl.value.trim() ? outputEl.value.trim().split(/\s+/).length : 0;
@@ -223,48 +260,100 @@ import Base from '../layouts/Base.astro';
     });
 
     function loadKeyForEngine() {
-      apiKeyInput.value = localStorage.getItem(`vpad_${engineSel.value}_key`) || '';
+      const val = engineSel.value;
+      if (val === 'moonshine') {
+        keyWrap.classList.add('hidden');
+      } else {
+        keyWrap.classList.remove('hidden');
+        apiKeyInput.value = localStorage.getItem(`vpad_${val}_key`) || '';
+        engineHint.innerHTML =
+          val === 'groq'
+            ? 'Free &amp; instant via Groq. <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="underline font-bold text-ink">Get a free key →</a>'
+            : 'Requires a paid OpenAI API key stored locally in your browser.';
+      }
     }
     loadKeyForEngine();
     engineSel.addEventListener('change', loadKeyForEngine);
     apiKeyInput.addEventListener('input', () => {
-      localStorage.setItem(`vpad_${engineSel.value}_key`, apiKeyInput.value.trim());
+      if (engineSel.value !== 'moonshine') {
+        localStorage.setItem(`vpad_${engineSel.value}_key`, apiKeyInput.value.trim());
+      }
     });
+
+    async function decodeAudioTo16kMono(blob: Blob): Promise<Float32Array> {
+      const arrayBuf = await blob.arrayBuffer();
+      const ctx = new AudioContext({ sampleRate: 16000 });
+      try {
+        const decoded = await ctx.decodeAudioData(arrayBuf);
+        if (decoded.numberOfChannels === 1) {
+          return decoded.getChannelData(0);
+        }
+        const len = decoded.length;
+        const mono = new Float32Array(len);
+        for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
+          const data = decoded.getChannelData(ch);
+          for (let i = 0; i < len; i++) mono[i] += data[i] / decoded.numberOfChannels;
+        }
+        return mono;
+      } finally {
+        await ctx.close();
+      }
+    }
 
     transcribeBtn.addEventListener('click', async () => {
       if (!activeBlob) {
         window.alert('Please drop an audio file or record a voice memo first.');
         return;
       }
-      const key = apiKeyInput.value.trim();
-      if (!key) {
-        window.alert(`Please enter your ${engineSel.value.toUpperCase()} API key (stored locally in your browser).`);
+
+      const engine = engineSel.value;
+      if (engine !== 'moonshine' && !apiKeyInput.value.trim()) {
+        window.alert(`Please enter your ${engine.toUpperCase()} API key or switch to Browser Local (Moonshine-Tiny).`);
         return;
       }
 
       transcribeBtn.disabled = true;
-      statusEl.textContent = 'Uploading & transcribing...';
-
       try {
-        const isGroq = engineSel.value === 'groq';
-        const url = isGroq
-          ? 'https://api.groq.com/openai/v1/audio/transcriptions'
-          : 'https://api.openai.com/v1/audio/transcriptions';
-        const form = new FormData();
-        form.append('file', activeBlob, activeFileName);
-        form.append('model', isGroq ? 'whisper-large-v3-turbo' : 'whisper-1');
+        let rawText = '';
+        if (engine === 'moonshine') {
+          statusEl.textContent = moonshinePipe
+            ? 'Transcribing locally in browser...'
+            : 'Downloading Moonshine-Tiny (~35 MB, one-time cache)...';
+          if (!moonshinePipe) {
+            // @ts-ignore runtime CDN import so initial page load stays 0 KB
+            const { pipeline } = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+            moonshinePipe = await pipeline('automatic-speech-recognition', 'onnx-community/moonshine-tiny-ONNX', {
+              dtype: 'q8',
+            });
+          }
+          statusEl.textContent = 'Running local inference...';
+          const audio16k = await decodeAudioTo16kMono(activeBlob);
+          const result = await moonshinePipe(audio16k);
+          rawText = Array.isArray(result) ? result.map((r: any) => r.text).join(' ') : (result?.text || '');
+        } else {
+          statusEl.textContent = 'Uploading & transcribing...';
+          const isGroq = engine === 'groq';
+          const url = isGroq
+            ? 'https://api.groq.com/openai/v1/audio/transcriptions'
+            : 'https://api.openai.com/v1/audio/transcriptions';
+          const form = new FormData();
+          form.append('file', activeBlob, activeFileName);
+          form.append('model', isGroq ? 'whisper-large-v3-turbo' : 'whisper-1');
 
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${key}` },
-          body: form,
-        });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${apiKeyInput.value.trim()}` },
+            body: form,
+          });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          const data = (await res.json()) as { text?: string };
+          rawText = data.text || '';
         }
-        const data = (await res.json()) as { text?: string };
+
         const dict = (await getCachedDictionary()) || getDefaultDictionary();
-        outputEl.value = applyDictionaryToText(data.text || '', dict);
+        outputEl.value = applyDictionaryToText(rawText, dict);
         updateWordCount();
         statusEl.textContent = 'Transcription complete!';
       } catch (err) {

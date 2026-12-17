@@ -181,6 +181,60 @@ pip install -e .</p>
         </div>
       </div>
 
+      <!-- AI & Transcription API Keys (Browser Local Only) -->
+      <div class="p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-lg font-display font-black text-ink">AI &amp; Transcription API Keys</h2>
+            <p class="text-xs text-muted mt-0.5 font-medium">
+              Stored only in your browser (<code class="font-mono">localStorage</code>) for <a href="/transcribe" class="underline font-bold text-ink">Audio Transcriber</a> and <a href="/modes" class="underline font-bold text-ink">AI Modes</a>. Never sent to Vpad servers.
+            </p>
+          </div>
+          <a
+            href="https://console.groq.com/keys"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="shrink-0 px-3 py-1.5 rounded-lg bg-signature-mint border-2 border-ink text-[11px] font-bold text-ink shadow-editorial-pop-sm hover:bg-signature-yellow transition"
+          >
+            Get Free Groq Key ↗
+          </a>
+        </div>
+
+        <form id="api-keys-form" class="space-y-3 mt-4">
+          <div>
+            <label for="settings-groq-key" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+              Groq API Key <span class="text-emerald-700 font-mono normal-case">(Free tier · Recommended)</span>
+            </label>
+            <input
+              id="settings-groq-key"
+              type="password"
+              placeholder="gsk_..."
+              class="w-full px-3.5 py-2 rounded-xl bg-surface-soft border-2 border-ink text-xs font-mono font-bold text-ink placeholder:text-muted"
+            />
+          </div>
+          <div>
+            <label for="settings-openai-key" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1">
+              OpenAI API Key <span class="text-muted font-mono normal-case">(Optional · Paid)</span>
+            </label>
+            <input
+              id="settings-openai-key"
+              type="password"
+              placeholder="sk-..."
+              class="w-full px-3.5 py-2 rounded-xl bg-surface-soft border-2 border-ink text-xs font-mono font-bold text-ink placeholder:text-muted"
+            />
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <span id="api-keys-status" class="text-xs font-mono font-bold text-muted"></span>
+            <button
+              type="submit"
+              class="px-4 py-2 bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xl border-2 border-ink shadow-editorial-pop-sm transition"
+            >
+              Save API Keys
+            </button>
+          </div>
+        </form>
+      </div>
+
       <!-- Local Cache -->
       <div class="p-6 sm:p-8 border-2 border-ink bg-canvas-pure rounded-2xl shadow-editorial-pop">
         <h2 class="text-lg font-display font-black text-ink mb-1">Browser Offline Cache (IndexedDB)</h2>
@@ -360,6 +414,26 @@ pip install -e .</p>
       document.querySelectorAll('.os-panel').forEach((p) => p.classList.add('hidden'));
       document.getElementById(`os-panel-${target}`)?.classList.remove('hidden');
     });
+  });
+
+  const groqKeyInput = document.getElementById('settings-groq-key') as HTMLInputElement | null;
+  const openaiKeyInput = document.getElementById('settings-openai-key') as HTMLInputElement | null;
+  const apiKeysStatus = document.getElementById('api-keys-status');
+  if (groqKeyInput) groqKeyInput.value = localStorage.getItem('vpad_groq_key') || '';
+  if (openaiKeyInput) openaiKeyInput.value = localStorage.getItem('vpad_openai_key') || '';
+
+  document.getElementById('api-keys-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const g = groqKeyInput?.value.trim() || '';
+    const o = openaiKeyInput?.value.trim() || '';
+    if (g) localStorage.setItem('vpad_groq_key', g);
+    else localStorage.removeItem('vpad_groq_key');
+    if (o) localStorage.setItem('vpad_openai_key', o);
+    else localStorage.removeItem('vpad_openai_key');
+    if (apiKeysStatus) {
+      apiKeysStatus.textContent = '✓ Saved locally in browser';
+      setTimeout(() => { apiKeysStatus.textContent = ''; }, 2000);
+    }
   });
 
   checkStatus();
