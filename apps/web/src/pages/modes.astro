@@ -1,0 +1,474 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="AI Modes & Prompt Templates — Voice to Email, Summary & Action Items"
+  description="Format raw voice dictations into polished emails, bullet summaries, meeting action items, code comments, or custom AI prompt templates locally or via BYOK."
+  activeNav="modes"
+>
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+    <div>
+      <div class="inline-block px-2.5 py-1 rounded bg-signature-peach text-ink text-xs font-mono font-bold uppercase tracking-wider mb-2 border-2 border-ink shadow-editorial-pop-sm">
+        Voice Formatting Templates
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-display font-black text-ink tracking-tight">AI Modes &amp; Templates</h1>
+      <p class="text-sm text-body mt-1 font-medium">
+        Turn messy voice memos into structured emails, action items, summaries, or custom formats in one click.
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button
+        id="new-mode-btn"
+        type="button"
+        class="px-4 py-2 rounded-xl bg-ink hover:bg-black text-white text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition"
+      >
+        + Custom Mode
+      </button>
+    </div>
+  </div>
+
+  <!-- Mode Cards Grid -->
+  <div id="modes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8"></div>
+
+  <!-- Transform Playground -->
+  <section class="bg-canvas-pure border-2 border-ink rounded-2xl shadow-editorial-pop overflow-hidden mb-8">
+    <div class="bg-signature-cream border-b-2 border-ink px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div>
+        <h2 class="font-display font-black text-lg text-ink">Format Playground</h2>
+        <p class="text-xs text-body font-medium">
+          Active mode: <span id="active-mode-label" class="font-bold text-ink underline decoration-signature-coral">Clean Prose</span>
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <select
+          id="engine-select"
+          class="px-3 py-1.5 rounded-xl bg-canvas-pure border-2 border-ink text-xs font-bold text-ink"
+        >
+          <option value="offline">Offline Local Rules (Free)</option>
+          <option value="groq">BYOK Groq (llama-3.3-70b)</option>
+          <option value="openai">BYOK OpenAI (gpt-4o-mini)</option>
+        </select>
+        <input
+          id="byok-key-input"
+          type="password"
+          placeholder="Optional API key (local only)..."
+          class="hidden px-3 py-1.5 rounded-xl bg-canvas-pure border-2 border-ink text-xs font-bold text-ink placeholder:text-muted w-52"
+        />
+        <button
+          id="run-mode-btn"
+          type="button"
+          class="px-4 py-1.5 rounded-xl bg-signature-coral hover:bg-ink text-white text-xs font-bold uppercase tracking-wider border-2 border-ink shadow-editorial-pop-sm transition"
+        >
+          Transform →
+        </button>
+      </div>
+    </div>
+
+    <div class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div>
+        <label for="mode-input-text" class="block text-xs font-bold uppercase tracking-wider text-ink mb-2">
+          Raw Dictation / Input
+        </label>
+        <textarea
+          id="mode-input-text"
+          rows="8"
+          placeholder="Paste or type raw voice dictation here... e.g. 'um hey team so we need to ship the tasks board by Friday, also update the readme, and test the KV sync on mobile'"
+          class="w-full px-4 py-3 rounded-xl bg-surface-soft border-2 border-ink text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-signature-peach resize-y"
+        ></textarea>
+      </div>
+
+      <div class="flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-ink">Formatted Output</span>
+          <span id="mode-status-badge" class="text-[11px] font-mono font-bold text-muted">Ready</span>
+        </div>
+        <textarea
+          id="mode-output-text"
+          rows="8"
+          readonly
+          placeholder="Transformed output will appear here..."
+          class="w-full px-4 py-3 rounded-xl bg-signature-cream/50 border-2 border-ink text-sm font-medium text-ink focus:outline-none resize-y flex-1"
+        ></textarea>
+        <div class="flex flex-wrap items-center gap-2 mt-3">
+          <button
+            id="copy-output-btn"
+            type="button"
+            class="px-3.5 py-1.5 rounded-xl bg-canvas-pure hover:bg-signature-yellow text-ink text-xs font-bold border-2 border-ink shadow-editorial-pop-sm transition"
+          >
+            Copy Output
+          </button>
+          <button
+            id="save-as-note-btn"
+            type="button"
+            class="px-3.5 py-1.5 rounded-xl bg-signature-mint hover:bg-ink hover:text-white text-ink text-xs font-bold border-2 border-ink shadow-editorial-pop-sm transition"
+          >
+            Save as Note
+          </button>
+          <button
+            id="send-to-tasks-btn"
+            type="button"
+            class="px-3.5 py-1.5 rounded-xl bg-signature-cyan hover:bg-ink hover:text-white text-ink text-xs font-bold border-2 border-ink shadow-editorial-pop-sm transition"
+          >
+            Send to Tasks
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Create Custom Mode Modal -->
+  <div id="mode-modal" class="fixed inset-0 z-50 hidden bg-ink/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-canvas-pure border-2 border-ink rounded-2xl shadow-editorial-pop max-w-lg w-full p-6">
+      <div class="flex items-center justify-between mb-4">
+        <span class="px-2.5 py-1 rounded bg-signature-peach text-ink text-[11px] font-mono font-bold uppercase border border-ink">
+          Custom AI Mode
+        </span>
+        <button id="close-mode-modal" type="button" class="w-8 h-8 rounded-lg border-2 border-ink bg-surface-soft font-black text-ink">×</button>
+      </div>
+      <form id="custom-mode-form" class="space-y-4">
+        <div>
+          <label for="custom-mode-name" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1">Mode Name</label>
+          <input id="custom-mode-name" type="text" required maxlength="60" placeholder="e.g. Bug Report" class="w-full px-3.5 py-2 rounded-xl bg-surface-soft border-2 border-ink text-sm font-bold text-ink" />
+        </div>
+        <div>
+          <label for="custom-mode-desc" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1">Short Description</label>
+          <input id="custom-mode-desc" type="text" maxlength="120" placeholder="e.g. Format speech into Steps to Reproduce & Expected Result" class="w-full px-3.5 py-2 rounded-xl bg-surface-soft border-2 border-ink text-sm font-medium text-body" />
+        </div>
+        <div>
+          <label for="custom-mode-prompt" class="block text-xs font-bold uppercase tracking-wider text-ink mb-1">System Prompt / Instructions</label>
+          <textarea id="custom-mode-prompt" rows="4" required placeholder="Rewrite the user's dictation as a concise GitHub bug report..." class="w-full px-3.5 py-2 rounded-xl bg-surface-soft border-2 border-ink text-sm font-medium text-ink"></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button id="cancel-mode-modal" type="button" class="px-4 py-2 rounded-xl bg-surface-soft border-2 border-ink text-xs font-bold uppercase">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-ink text-white border-2 border-ink text-xs font-bold uppercase shadow-editorial-pop-sm">Save Mode</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    import {
+      getCachedAIModes,
+      getCachedDictionary,
+      getCachedTaskGroups,
+      getCachedTasks,
+      type CachedAIMode,
+    } from '../lib/idb';
+    import {
+      applyDictionaryToText,
+      deleteAIModeLocalFirst,
+      escapeHtml,
+      getDefaultDictionary,
+      saveAIModeLocalFirst,
+      saveNoteLocalFirst,
+      saveTaskGroupLocalFirst,
+      saveTaskLocalFirst,
+      syncWithCloud,
+    } from '../lib/cloud';
+
+    interface ModeItem {
+      id: string;
+      name: string;
+      description: string;
+      prompt: string;
+      builtin?: boolean;
+    }
+
+    const BUILTIN_MODES: ModeItem[] = [
+      {
+        id: 'builtin-clean',
+        name: 'Clean Prose',
+        description: 'Remove fillers ("um", "uh"), fix punctuation & capitalization.',
+        prompt: 'Clean up filler words, stutters, and punctuation while preserving the exact meaning and tone.',
+        builtin: true,
+      },
+      {
+        id: 'builtin-email',
+        name: 'Polished Email',
+        description: 'Turn spoken thoughts into a clear email with greeting & sign-off.',
+        prompt: 'Rewrite this dictation as a concise, polite, ready-to-send email with a subject line, greeting, and sign-off.',
+        builtin: true,
+      },
+      {
+        id: 'builtin-bullets',
+        name: 'Bullet Summary',
+        description: 'Condense long rambling speech into crisp, scannable bullets.',
+        prompt: 'Summarize the key points of this dictation into clear, concise bullet points.',
+        builtin: true,
+      },
+      {
+        id: 'builtin-actions',
+        name: 'Meeting Action Items',
+        description: 'Extract actionable tasks as a checklist ready for Notes or Tasks.',
+        prompt: 'Extract concrete action items and next steps from this dictation as a clean list.',
+        builtin: true,
+      },
+      {
+        id: 'builtin-code',
+        name: 'Code Comment',
+        description: 'Convert spoken technical explanation into a clean docblock.',
+        prompt: 'Convert this spoken explanation into a concise technical code comment / docstring.',
+        builtin: true,
+      },
+      {
+        id: 'builtin-linkedin',
+        name: 'LinkedIn Post',
+        description: 'Structure ideas into an engaging hook, body, and takeaway.',
+        prompt: 'Turn this dictation into a crisp, authentic LinkedIn post with a strong hook and short paragraphs.',
+        builtin: true,
+      },
+    ];
+
+    let customModes: CachedAIMode[] = [];
+    let selectedModeId = BUILTIN_MODES[0].id;
+
+    const gridEl = document.getElementById('modes-grid')!;
+    const activeLabelEl = document.getElementById('active-mode-label')!;
+    const engineSelect = document.getElementById('engine-select') as HTMLSelectElement;
+    const byokInput = document.getElementById('byok-key-input') as HTMLInputElement;
+    const inputEl = document.getElementById('mode-input-text') as HTMLTextAreaElement;
+    const outputEl = document.getElementById('mode-output-text') as HTMLTextAreaElement;
+    const statusBadge = document.getElementById('mode-status-badge')!;
+    const modalEl = document.getElementById('mode-modal')!;
+
+    function allModes(): ModeItem[] {
+      return [...BUILTIN_MODES, ...customModes];
+    }
+
+    function getSelectedMode(): ModeItem {
+      return allModes().find((m) => m.id === selectedModeId) || BUILTIN_MODES[0];
+    }
+
+    function renderModes() {
+      const modes = allModes();
+      activeLabelEl.textContent = getSelectedMode().name;
+      gridEl.innerHTML = modes
+        .map((m) => {
+          const active = m.id === selectedModeId;
+          return `
+            <div
+              class="mode-card p-4 rounded-2xl border-2 border-ink ${active ? 'bg-signature-yellow shadow-editorial-pop' : 'bg-canvas-pure hover:bg-signature-cream shadow-editorial-pop-sm'} transition cursor-pointer flex flex-col justify-between"
+              data-mode-id="${escapeHtml(m.id)}"
+            >
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase border border-ink ${m.builtin ? 'bg-canvas-pure text-ink' : 'bg-signature-lilac text-ink'}">
+                    ${m.builtin ? 'Built-in' : 'Custom'}
+                  </span>
+                  ${
+                    !m.builtin
+                      ? `<button type="button" class="del-mode-btn px-2 py-0.5 rounded border border-ink bg-canvas-pure hover:bg-signature-coral hover:text-white text-xs font-black" data-mode-id="${escapeHtml(m.id)}">×</button>`
+                      : ''
+                  }
+                </div>
+                <h3 class="font-display font-black text-base text-ink">${escapeHtml(m.name)}</h3>
+                <p class="text-xs text-body mt-1 line-clamp-2">${escapeHtml(m.description || m.prompt)}</p>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      gridEl.querySelectorAll<HTMLElement>('.mode-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          selectedModeId = card.dataset.modeId!;
+          renderModes();
+        });
+      });
+
+      gridEl.querySelectorAll<HTMLButtonElement>('.del-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const id = btn.dataset.modeId!;
+          await deleteAIModeLocalFirst(id);
+          customModes = customModes.filter((m) => m.id !== id);
+          if (selectedModeId === id) selectedModeId = BUILTIN_MODES[0].id;
+          renderModes();
+        });
+      });
+    }
+
+    function cleanFillersAndSpace(raw: string): string {
+      let s = raw
+        .replace(/\b(um+|uh+|er+|ah+|you know|sort of|kind of)\b[,\s]*/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!s) return '';
+      s = s.charAt(0).toUpperCase() + s.slice(1);
+      if (!/[.!?]$/.test(s)) s += '.';
+      return s;
+    }
+
+    function offlineTransform(raw: string, mode: ModeItem): string {
+      const cleaned = cleanFillersAndSpace(raw);
+      if (!cleaned) return '';
+      const clauses = cleaned
+        .split(/(?<=[.!?])\s+|,\s*(?:and\s+)?|\band also\b|\balso\b/i)
+        .map((c) => c.trim().replace(/^[,.\s]+|[,.\s]+$/g, ''))
+        .filter(Boolean);
+
+      if (mode.id === 'builtin-email') {
+        return `Subject: Quick Follow-up\n\nHi team,\n\n${cleaned}\n\nBest regards,`;
+      }
+      if (mode.id === 'builtin-bullets') {
+        return clauses.map((c) => `• ${c.charAt(0).toUpperCase() + c.slice(1)}`).join('\n');
+      }
+      if (mode.id === 'builtin-actions') {
+        return clauses.map((c) => `- [ ] ${c.charAt(0).toUpperCase() + c.slice(1)}`).join('\n');
+      }
+      if (mode.id === 'builtin-code') {
+        return `/**\n * ${cleaned}\n */`;
+      }
+      if (mode.id === 'builtin-linkedin') {
+        const hook = clauses[0] || cleaned;
+        const rest = clauses.slice(1).join('. ');
+        return `${hook}.\n\n${rest ? rest + '.\n\n' : ''}Built local-first with Vpad.`;
+      }
+      return cleaned;
+    }
+
+    async function runByokLLM(provider: 'groq' | 'openai', key: string, prompt: string, text: string): Promise<string> {
+      const endpoint =
+        provider === 'groq'
+          ? 'https://api.groq.com/openai/v1/chat/completions'
+          : 'https://api.openai.com/v1/chat/completions';
+      const model = provider === 'groq' ? 'llama-3.3-70b-versatile' : 'gpt-4o-mini';
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${key}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.3,
+          messages: [
+            { role: 'system', content: `${prompt}\nReturn only the formatted result without extra commentary.` },
+            { role: 'user', content: text },
+          ],
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`API error ${res.status}`);
+      }
+      const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      return data.choices?.[0]?.message?.content?.trim() || '';
+    }
+
+    engineSelect.addEventListener('change', () => {
+      const val = engineSelect.value;
+      if (val === 'offline') {
+        byokInput.classList.add('hidden');
+      } else {
+        byokInput.classList.remove('hidden');
+        byokInput.value = localStorage.getItem(`vpad_${val}_key`) || '';
+      }
+    });
+
+    byokInput.addEventListener('input', () => {
+      const val = engineSelect.value;
+      if (val === 'groq' || val === 'openai') {
+        localStorage.setItem(`vpad_${val}_key`, byokInput.value.trim());
+      }
+    });
+
+    document.getElementById('run-mode-btn')?.addEventListener('click', async () => {
+      const raw = inputEl.value.trim();
+      if (!raw) return;
+      const dict = (await getCachedDictionary()) || getDefaultDictionary();
+      const expanded = applyDictionaryToText(raw, dict);
+      const mode = getSelectedMode();
+      const engine = engineSelect.value;
+
+      if (engine === 'offline') {
+        outputEl.value = offlineTransform(expanded, mode);
+        statusBadge.textContent = 'Offline Rules';
+        return;
+      }
+
+      const key = byokInput.value.trim();
+      if (!key) {
+        window.alert(`Enter your ${engine.toUpperCase()} API key or switch to Offline Local Rules.`);
+        return;
+      }
+
+      statusBadge.textContent = 'Transforming...';
+      try {
+        outputEl.value = await runByokLLM(engine as 'groq' | 'openai', key, mode.prompt, expanded);
+        statusBadge.textContent = `${engine.toUpperCase()} Done`;
+      } catch {
+        outputEl.value = offlineTransform(expanded, mode);
+        statusBadge.textContent = 'API failed — used Offline fallback';
+      }
+    });
+
+    document.getElementById('copy-output-btn')?.addEventListener('click', async () => {
+      if (!outputEl.value.trim()) return;
+      await navigator.clipboard.writeText(outputEl.value);
+      statusBadge.textContent = 'Copied!';
+    });
+
+    document.getElementById('save-as-note-btn')?.addEventListener('click', async () => {
+      const body = outputEl.value.trim();
+      if (!body) return;
+      await saveNoteLocalFirst({
+        title: `${getSelectedMode().name} — ${new Date().toLocaleDateString()}`,
+        body,
+      });
+      statusBadge.textContent = 'Saved to Notes!';
+    });
+
+    document.getElementById('send-to-tasks-btn')?.addEventListener('click', async () => {
+      const body = outputEl.value.trim();
+      if (!body) return;
+      let groups = await getCachedTaskGroups();
+      let targetGroup = groups[0];
+      if (!targetGroup) {
+        targetGroup = await saveTaskGroupLocalFirst({ name: 'My Tasks', position: 0 });
+      }
+      const existingTasks = await getCachedTasks();
+      let pos = existingTasks.filter((t) => t.group_id === targetGroup.id).length;
+      const lines = body
+        .split('\n')
+        .map((l) => l.replace(/^[-*•\[\]\sx]+/i, '').trim())
+        .filter(Boolean);
+      for (const line of lines.slice(0, 15)) {
+        await saveTaskLocalFirst({ group_id: targetGroup.id, title: line, position: pos++ });
+      }
+      statusBadge.textContent = `Added ${Math.min(lines.length, 15)} task(s) to "${targetGroup.name}"!`;
+    });
+
+    document.getElementById('new-mode-btn')?.addEventListener('click', () => modalEl.classList.remove('hidden'));
+    document.getElementById('close-mode-modal')?.addEventListener('click', () => modalEl.classList.add('hidden'));
+    document.getElementById('cancel-mode-modal')?.addEventListener('click', () => modalEl.classList.add('hidden'));
+
+    document.getElementById('custom-mode-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = (document.getElementById('custom-mode-name') as HTMLInputElement).value.trim();
+      const desc = (document.getElementById('custom-mode-desc') as HTMLInputElement).value.trim();
+      const prompt = (document.getElementById('custom-mode-prompt') as HTMLTextAreaElement).value.trim();
+      if (!name || !prompt) return;
+      const created = await saveAIModeLocalFirst({ name, description: desc, prompt });
+      customModes = [...customModes, created];
+      selectedModeId = created.id;
+      modalEl.classList.add('hidden');
+      (e.target as HTMLFormElement).reset();
+      renderModes();
+    });
+
+    async function init() {
+      customModes = await getCachedAIModes();
+      renderModes();
+      const synced = await syncWithCloud();
+      if (synced) {
+        customModes = await getCachedAIModes();
+        renderModes();
+      }
+    }
+
+    init();
+  </script>
+</Base>

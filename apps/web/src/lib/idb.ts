@@ -79,6 +79,16 @@ export interface CachedDictionary {
   sync_status: 'synced' | 'pending';
 }
 
+export interface CachedAIMode {
+  id: string;
+  name: string;
+  description: string;
+  prompt: string;
+  created_at: string;
+  updated_at: string;
+  sync_status: 'synced' | 'pending';
+}
+
 let _db: IDBPDatabase | null = null;
 
 export async function getDB(): Promise<IDBPDatabase> {
@@ -86,7 +96,7 @@ export async function getDB(): Promise<IDBPDatabase> {
     throw new Error('IndexedDB is only accessible in browser environments');
   }
   if (_db) return _db;
-  _db = await openDB('vpad', 5, {
+  _db = await openDB('vpad', 6, {
     upgrade(db) {
       if (!db.objectStoreNames.contains('transcriptions')) {
         const ts = db.createObjectStore('transcriptions', { keyPath: 'id' });
@@ -113,6 +123,9 @@ export async function getDB(): Promise<IDBPDatabase> {
       }
       if (!db.objectStoreNames.contains('dictionary')) {
         db.createObjectStore('dictionary', { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains('ai_modes')) {
+        db.createObjectStore('ai_modes', { keyPath: 'id' });
       }
     },
   });
@@ -266,6 +279,30 @@ export async function getCachedDictionary(): Promise<CachedDictionary | undefine
   return (await db.get('dictionary', 'default')) as CachedDictionary | undefined;
 }
 
+export async function cacheAIMode(mode: CachedAIMode): Promise<void> {
+  const db = await getDB();
+  await db.put('ai_modes', mode);
+}
+
+export async function cacheAIModes(modes: CachedAIMode[]): Promise<void> {
+  if (!modes.length) return;
+  const db = await getDB();
+  const tx = db.transaction('ai_modes', 'readwrite');
+  await Promise.all(modes.map((m) => tx.store.put(m)));
+  await tx.done;
+}
+
+export async function getCachedAIModes(): Promise<CachedAIMode[]> {
+  const db = await getDB();
+  const all = (await db.getAll('ai_modes')) as CachedAIMode[];
+  return all.sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+export async function deleteCachedAIMode(id: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('ai_modes', id);
+}
+
 export async function clearAllCaches(): Promise<void> {
   const db = await getDB();
   await db.clear('transcriptions');
@@ -275,4 +312,5 @@ export async function clearAllCaches(): Promise<void> {
   await db.clear('task_groups');
   await db.clear('tasks');
   await db.clear('dictionary');
+  await db.clear('ai_modes');
 }

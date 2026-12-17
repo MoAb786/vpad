@@ -79,6 +79,15 @@ interface DictionaryRecord {
   updated_at: string;
 }
 
+interface AIModeRecord {
+  id: string;
+  name: string;
+  description: string;
+  prompt: string;
+  created_at: string;
+  updated_at: string;
+}
+
 interface WorkspaceStore {
   transcriptions: TranscriptionRecord[];
   notes: NoteRecord[];
@@ -86,6 +95,7 @@ interface WorkspaceStore {
   task_groups?: TaskGroupRecord[];
   tasks?: TaskRecord[];
   dictionary?: DictionaryRecord | null;
+  ai_modes?: AIModeRecord[];
   deleted_ids: string[];
   updated_at: string;
 }
@@ -97,6 +107,7 @@ const EMPTY_STORE: WorkspaceStore = {
   task_groups: [],
   tasks: [],
   dictionary: null,
+  ai_modes: [],
   deleted_ids: [],
   updated_at: new Date(0).toISOString(),
 };
@@ -155,6 +166,7 @@ async function readStore(kv: KVNamespace, key: string): Promise<WorkspaceStore> 
     task_groups: Array.isArray(obj.task_groups) ? obj.task_groups : [],
     tasks: Array.isArray(obj.tasks) ? obj.tasks : [],
     dictionary: obj.dictionary && typeof obj.dictionary === 'object' ? obj.dictionary : null,
+    ai_modes: Array.isArray(obj.ai_modes) ? obj.ai_modes : [],
     deleted_ids: Array.isArray(obj.deleted_ids) ? obj.deleted_ids : [],
     updated_at: typeof obj.updated_at === 'string' ? obj.updated_at : new Date().toISOString(),
   };
@@ -225,6 +237,7 @@ export default {
           task_groups?: TaskGroupRecord[];
           tasks?: TaskRecord[];
           dictionary?: DictionaryRecord;
+          ai_modes?: AIModeRecord[];
           delete_ids?: string[];
         };
 
@@ -246,6 +259,7 @@ export default {
           store.projects = store.projects.filter((p) => !deletedSet.has(p.id));
           store.task_groups = (store.task_groups || []).filter((g) => !deletedSet.has(g.id));
           store.tasks = (store.tasks || []).filter((t) => !deletedSet.has(t.id) && !deletedSet.has(t.group_id));
+          store.ai_modes = (store.ai_modes || []).filter((m) => !deletedSet.has(m.id));
         }
 
         if (Array.isArray(body.transcriptions)) {
@@ -343,6 +357,23 @@ export default {
             snippets: d.snippets && typeof d.snippets === 'object' ? d.snippets : {},
             updated_at: d.updated_at || new Date().toISOString(),
           };
+        }
+
+        if (Array.isArray(body.ai_modes)) {
+          let modes = store.ai_modes || [];
+          for (const m of body.ai_modes) {
+            if (m?.id && m.name && !deletedSet.has(m.id)) {
+              modes = upsertById(modes, {
+                id: m.id,
+                name: m.name,
+                description: m.description || '',
+                prompt: m.prompt || '',
+                created_at: m.created_at || new Date().toISOString(),
+                updated_at: m.updated_at || new Date().toISOString(),
+              });
+            }
+          }
+          store.ai_modes = modes;
         }
 
         store.deleted_ids = Array.from(deletedSet);

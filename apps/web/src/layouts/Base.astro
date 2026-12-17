@@ -122,10 +122,13 @@ const fullTitle = `${title} — Vpad`;
             </button>
             <div
               id="tools-dropdown-menu"
-              class="hidden absolute left-0 mt-2 w-56 rounded-xl bg-canvas-pure border-2 border-ink shadow-editorial-pop py-1.5 z-50"
+              class="hidden absolute left-0 mt-2 w-56 rounded-xl bg-canvas-pure border-2 border-ink shadow-editorial-pop p-1.5 space-y-1 overflow-hidden z-50"
             >
-              <a href="/snippets" class={`block px-4 py-2 text-xs font-bold transition ${activeNav === 'snippets' ? 'bg-signature-yellow text-ink' : 'text-ink hover:bg-signature-cream'}`}>
+              <a href="/snippets" class={`block px-3 py-2 rounded-lg text-xs font-bold transition ${activeNav === 'snippets' ? 'bg-signature-yellow text-ink border border-ink' : 'text-ink hover:bg-signature-cream'}`}>
                 Snippets &amp; Dictionary
+              </a>
+              <a href="/modes" class={`block px-3 py-2 rounded-lg text-xs font-bold transition ${activeNav === 'modes' ? 'bg-signature-yellow text-ink border border-ink' : 'text-ink hover:bg-signature-cream'}`}>
+                AI Modes &amp; Templates
               </a>
             </div>
           </div>
@@ -173,6 +176,7 @@ const fullTitle = `${title} — Vpad`;
       <a href="/notes" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'notes' ? 'text-ink bg-signature-mint border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Notes</a>
       <a href="/projects" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'projects' ? 'text-ink bg-signature-lilac border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Projects</a>
       <a href="/snippets" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'snippets' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>Snippets &amp; Dictionary</a>
+      <a href="/modes" class={`block px-4 py-2.5 rounded-xl border-2 transition font-bold text-sm ${activeNav === 'modes' ? 'text-ink bg-signature-yellow border-ink shadow-editorial-pop-sm' : 'text-body border-transparent hover:border-ink hover:bg-canvas-pure'}`}>AI Modes &amp; Templates</a>
     </div>
   </header>
 

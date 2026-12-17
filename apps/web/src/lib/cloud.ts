@@ -7,6 +7,8 @@
  * - Uses an optional personal Sync Key (`localStorage['vpad_sync_token']`) to isolate KV namespaces.
  */
 import {
+  cacheAIMode,
+  cacheAIModes,
   cacheAudioBlob,
   cacheDictionary,
   cacheNote,
@@ -18,12 +20,14 @@ import {
   cacheTasks,
   cacheTranscriptions,
   clearCachedTranscriptions,
+  deleteCachedAIMode,
   deleteCachedAudioBlob,
   deleteCachedNote,
   deleteCachedProject,
   deleteCachedTask,
   deleteCachedTaskGroup,
   deleteCachedTranscription,
+  getCachedAIModes,
   getCachedAudioBlob,
   getCachedDictionary,
   getCachedNotes,
@@ -32,6 +36,7 @@ import {
   getCachedTasks,
   getCachedTranscriptions,
   getPendingAudioBlobs,
+  type CachedAIMode,
   type CachedAudioBlob,
   type CachedDictionary,
   type CachedNote,
@@ -177,13 +182,14 @@ export async function checkCloudHealth(): Promise<SyncStatusInfo> {
  * Pushes any locally pending records/deletions and pulls remote state into IndexedDB.
  */
 export async function syncWithCloud(): Promise<boolean> {
-  const [localTrans, localNotes, localProjects, localGroups, localTasks, localDict] = await Promise.all([
+  const [localTrans, localNotes, localProjects, localGroups, localTasks, localDict, localModes] = await Promise.all([
     getCachedTranscriptions(200),
     getCachedNotes(),
     getCachedProjects(),
     getCachedTaskGroups(),
     getCachedTasks(),
     getCachedDictionary(),
+    getCachedAIModes(),
   ]);
   const pendingTrans = localTrans.filter((t) => t.sync_status === 'pending');
   const pendingNotes = localNotes.filter((n) => n.sync_status === 'pending');
@@ -191,6 +197,7 @@ export async function syncWithCloud(): Promise<boolean> {
   const pendingGroups = localGroups.filter((g) => g.sync_status === 'pending');
   const pendingTasks = localTasks.filter((t) => t.sync_status === 'pending');
   const pendingDict = localDict && localDict.sync_status === 'pending' ? localDict : undefined;
+  const pendingModes = localModes.filter((m) => m.sync_status === 'pending');
   const pendingDeletes = getPendingDeletes();
 
   const hasPending =
@@ -200,6 +207,7 @@ export async function syncWithCloud(): Promise<boolean> {
     pendingGroups.length > 0 ||
     pendingTasks.length > 0 ||
     Boolean(pendingDict) ||
+    pendingModes.length > 0 ||
     pendingDeletes.length > 0;
 
   const remote = await apiFetch<{
@@ -209,6 +217,7 @@ export async function syncWithCloud(): Promise<boolean> {
     task_groups?: CachedTaskGroup[];
     tasks?: CachedTask[];
     dictionary?: CachedDictionary | null;
+    ai_modes?: CachedAIMode[];
     deleted_ids?: string[];
   }>(
     '/api/sync',
@@ -222,6 +231,7 @@ export async function syncWithCloud(): Promise<boolean> {
             task_groups: pendingGroups,
             tasks: pendingTasks,
             ...(pendingDict ? { dictionary: pendingDict } : {}),
+            ai_modes: pendingModes,
             delete_ids: pendingDeletes,
           }),
         }
@@ -241,6 +251,7 @@ export async function syncWithCloud(): Promise<boolean> {
     await deleteCachedProject(id);
     await deleteCachedTaskGroup(id);
     await deleteCachedTask(id);
+    await deleteCachedAIMode(id);
   }
 
   if (Array.isArray(remote.transcriptions) && remote.transcriptions.length > 0) {
@@ -277,6 +288,11 @@ export async function syncWithCloud(): Promise<boolean> {
       updated_at: remote.dictionary.updated_at || new Date().toISOString(),
       sync_status: 'synced',
     });
+  }
+  if (Array.isArray(remote.ai_modes) && remote.ai_modes.length > 0) {
+    await cacheAIModes(
+      remote.ai_modes.map((m) => ({ ...m, sync_status: 'synced' as const }))
+    );
   }
 
   // Push any pending local audio blobs
@@ -673,4 +689,44 @@ export function applyDictionaryToText(text: string, dict: CachedDictionary): str
   applyMap(dict.snippets || {});
   applyMap(dict.replacements || {});
   return out;
+}
+
+export async function saveAIModeLocalFirst(input: {
+  id?: string;
+  name: string;
+  description: string;
+  prompt: string;
+  created_at?: string;
+}): Promise<CachedAIMode> {
+  const now = new Date().toISOString();
+  const mode: CachedAIMode = {
+    id: input.id || crypto.randomUUID(),
+    name: input.name.trim() || 'Custom Mode',
+    description: input.description.trim(),
+    prompt: input.prompt.trim(),
+    created_at: input.created_at || now,
+    updated_at: now,
+    sync_status: 'pending',
+  };
+  await cacheAIMode(mode);
+
+  void apiFetch('/api/sync', {
+    method: 'POST',
+    body: JSON.stringify({ ai_modes: [mode] }),
+  }).then(async (res) => {
+    if (res) await cacheAIMode({ ...mode, sync_status: 'synced' });
+  });
+
+  return mode;
+}
+
+export async function deleteAIModeLocalFirst(id: string): Promise<void> {
+  await deleteCachedAIMode(id);
+  addPendingDelete(id);
+  void apiFetch('/api/sync', {
+    method: 'POST',
+    body: JSON.stringify({ delete_ids: [id] }),
+  }).then((res) => {
+    if (res) clearPendingDeletes([id]);
+  });
 }
