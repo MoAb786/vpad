@@ -158,6 +158,30 @@ import Base from '../layouts/Base.astro';
     </div>
   </section>
 
+  <!-- How to Use Audio Transcriber Guide -->
+  <section class="bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-8 shadow-editorial-pop mb-8" aria-labelledby="transcribe-guide-heading">
+    <h2 id="transcribe-guide-heading" class="text-xl sm:text-2xl font-display font-black text-ink">
+      Audio File Transcription Guide: Fast Cloud vs. Private Browser AI
+    </h2>
+    <p class="text-xs sm:text-sm text-body mt-1.5 font-medium leading-relaxed">
+      Convert interviews, lectures, podcasts, and voice memos into searchable text—with zero server uploads to Vpad.
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 text-xs text-body">
+      <div class="p-4 rounded-xl bg-signature-mint/25 border-2 border-ink">
+        <div class="font-display font-black text-sm text-ink mb-1">Groq Whisper (Fastest)</div>
+        <p>Uses <code class="font-mono bg-canvas-pure px-1 rounded">whisper-large-v3-turbo</code> with your free Groq key for 99+ languages in under a second.</p>
+      </div>
+      <div class="p-4 rounded-xl bg-signature-yellow/35 border-2 border-ink">
+        <div class="font-display font-black text-sm text-ink mb-1">Browser Local (Moonshine-Tiny)</div>
+        <p>Downloads a ~35 MB quantized ONNX model once into your browser cache and transcribes 100% offline with no account or API key.</p>
+      </div>
+      <div class="p-4 rounded-xl bg-signature-cyan/25 border-2 border-ink">
+        <div class="font-display font-black text-sm text-ink mb-1">Auto-Expanded &amp; Saved</div>
+        <p>Your <a href="/snippets" class="underline font-bold text-ink">Snippets &amp; Replacements</a> run automatically on every transcript before you save to Notes or History.</p>
+      </div>
+    </div>
+  </section>
+
   <script>
     import { cacheTranscriptions, getCachedDictionary } from '../lib/idb';
     import {

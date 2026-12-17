@@ -172,6 +172,30 @@ import Base from '../layouts/Base.astro';
     </div>
   </section>
 
+  <!-- How to Use Snippets & Dictionary Guide -->
+  <section class="mt-8 bg-canvas-pure border-2 border-ink rounded-2xl p-6 sm:p-8 shadow-editorial-pop" aria-labelledby="snippets-guide-heading">
+    <h2 id="snippets-guide-heading" class="text-xl sm:text-2xl font-display font-black text-ink">
+      How Voice Snippets &amp; Custom Speech Dictionary Work
+    </h2>
+    <p class="text-xs sm:text-sm text-body mt-1.5 font-medium leading-relaxed">
+      Save hours of repetitive typing by turning short spoken phrases into full templates and teaching Whisper your domain vocabulary.
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 text-xs text-body">
+      <div class="p-4 rounded-xl bg-signature-mint/25 border-2 border-ink">
+        <div class="font-display font-black text-sm text-ink mb-1">Voice Snippets</div>
+        <p>Map short triggers like <code class="font-mono bg-canvas-pure px-1 rounded">my email</code> or <code class="font-mono bg-canvas-pure px-1 rounded">standup template</code> to full multi-line text blocks.</p>
+      </div>
+      <div class="p-4 rounded-xl bg-signature-peach/35 border-2 border-ink">
+        <div class="font-display font-black text-sm text-ink mb-1">Word Replacements</div>
+        <p>Automatically fix recurring speech-to-text splits or misspellings (for example, <code class="font-mono bg-canvas-pure px-1 rounded">v pad</code> → <code class="font-mono bg-canvas-pure px-1 rounded">Vpad</code>).</p>
+      </div>
+      <div class="p-4 rounded-xl bg-signature-lilac/35 border-2 border-ink">
+        <div class="font-display font-black text-sm text-ink mb-1">Desktop Sync &amp; Export</div>
+        <p>Click <strong>Export dictionary.json</strong> and drop it into <code class="font-mono bg-canvas-pure px-1 rounded">~/.config/vpad/dictionary.json</code> so your desktop agent uses the exact same rules.</p>
+      </div>
+    </div>
+  </section>
+
   <script>
     import { getCachedDictionary, type CachedDictionary } from '../lib/idb';
     import {

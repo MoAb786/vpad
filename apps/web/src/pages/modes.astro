@@ -118,6 +118,30 @@ import Base from '../layouts/Base.astro';
     </div>
   </section>
 
+  <!-- How to Use AI Modes Guide -->
+  <section class="bg-signature-cream border-2 border-ink rounded-2xl p-6 sm:p-8 shadow-editorial-pop mb-8" aria-labelledby="modes-guide-heading">
+    <h2 id="modes-guide-heading" class="text-xl sm:text-2xl font-display font-black text-ink">
+      How to Use AI Dictation Modes &amp; Custom Prompt Templates
+    </h2>
+    <p class="text-xs sm:text-sm text-body mt-1.5 font-medium leading-relaxed">
+      Speak naturally without worrying about formatting—let Vpad AI Modes clean up filler words and structure your thoughts for any destination.
+    </p>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5 text-xs text-body">
+      <div class="p-4 rounded-xl bg-canvas-pure border-2 border-ink">
+        <div class="font-display font-black text-sm text-ink mb-1">1. Offline Rules vs. BYOK AI</div>
+        <p>Use <strong>Offline Local Rules</strong> for instant, zero-key cleanup, or connect your free Groq API key in <a href="/settings" class="underline font-bold text-ink">Settings</a> for full LLM rewriting.</p>
+      </div>
+      <div class="p-4 rounded-xl bg-canvas-pure border-2 border-ink">
+        <div class="font-display font-black text-sm text-ink mb-1">2. Build Custom Modes</div>
+        <p>Click <strong>+ Custom Mode</strong> to save reusable prompts like <em>Bug Report</em>, <em>SQL Query</em>, or <em>Client Update</em>—synced across your devices.</p>
+      </div>
+      <div class="p-4 rounded-xl bg-canvas-pure border-2 border-ink">
+        <div class="font-display font-black text-sm text-ink mb-1">3. One-Click Actions</div>
+        <p>Copy the formatted result, archive it directly to <a href="/notes" class="underline font-bold text-ink">Notes</a>, or push extracted action items straight to your <a href="/tasks" class="underline font-bold text-ink">Tasks</a> board.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- Create Custom Mode Modal -->
   <div id="mode-modal" class="fixed inset-0 z-50 hidden bg-ink/55 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-canvas-pure border-2 border-ink rounded-2xl shadow-editorial-pop max-w-lg w-full p-6">
