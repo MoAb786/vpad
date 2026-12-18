@@ -236,24 +236,50 @@ class HotkeyController:
 
     def _on_press(self, key: Any) -> None:
         token = _normalize_pynput_key(key)
+        event: str | None = None
+        prompt_event: str | None = None
         with self._lock:
-            event = self._sm.on_key_press(token)
-            prompt_event = self._prompt_sm.on_key_press(token) if self._prompt_sm else None
-        if event and self._callback:
-            self._callback(event)
-        elif prompt_event and self._callback:
+            if self._prompt_sm is not None:
+                would_match_prompt = (
+                    token is not None
+                    and self._prompt_sm.combo.issubset(self._prompt_sm.pressed | {token})
+                )
+                if would_match_prompt:
+                    prompt_event = self._prompt_sm.on_key_press(token)
+                    if token:
+                        self._sm.pressed.add(token)
+                else:
+                    event = self._sm.on_key_press(token)
+                    if token:
+                        self._prompt_sm.pressed.add(token)
+            else:
+                event = self._sm.on_key_press(token)
+        if prompt_event and self._callback:
             mapped = "cancel" if prompt_event == "cancel" else f"{prompt_event}_prompt"
             self._callback(mapped)
+        elif event and self._callback:
+            self._callback(event)
 
     def _on_release(self, key: Any) -> None:
         token = _normalize_pynput_key(key)
+        event: str | None = None
+        prompt_event: str | None = None
         with self._lock:
-            event = self._sm.on_key_release(token)
-            prompt_event = self._prompt_sm.on_key_release(token) if self._prompt_sm else None
-        if event and self._callback:
-            self._callback(event)
-        elif prompt_event and self._callback:
+            if self._prompt_sm is not None:
+                if self._prompt_sm.recording or self._prompt_sm.combo_active:
+                    prompt_event = self._prompt_sm.on_key_release(token)
+                    if token:
+                        self._sm.pressed.discard(token)
+                else:
+                    event = self._sm.on_key_release(token)
+                    if token:
+                        self._prompt_sm.pressed.discard(token)
+            else:
+                event = self._sm.on_key_release(token)
+        if prompt_event and self._callback:
             self._callback(f"{prompt_event}_prompt")
+        elif event and self._callback:
+            self._callback(event)
 
     def stop(self) -> None:
         if self._listener:
