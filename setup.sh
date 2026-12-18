@@ -50,7 +50,7 @@ Exec=$TOGGLE_CMD
 Path=$PROJECT_DIR
 Icon=audio-input-microphone
 Terminal=false
-Categories=Utility;Audio;Office;
+Categories=Utility;AudioVideo;
 StartupNotify=false
 X-GNOME-Autostart-enabled=false
 EOF

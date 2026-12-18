@@ -26,14 +26,35 @@ chmod 755 "$STAGE/usr/local/bin/vpad"
 cat <<'EOF' > "$STAGE/usr/share/applications/vpad.desktop"
 [Desktop Entry]
 Type=Application
-Name=Vpad Voice Dictation
+Name=Vpad
 GenericName=Voice Dictation & Prompt Mode
 Comment=Local Whisper dictation (Ctrl+Space) and Prompt Mode (F9)
 Exec=/opt/vpad/vpad
 Icon=audio-input-microphone
 Terminal=false
-Categories=Utility;Audio;Office;
+Categories=Utility;AudioVideo;
 EOF
+
+cat <<'EOF' > "$STAGE/usr/share/applications/vpad-settings.desktop"
+[Desktop Entry]
+Type=Application
+Name=Vpad Settings
+GenericName=Configure Vpad Model & Hotkeys
+Comment=Configure Whisper model, language, hotkeys, and KV sync key
+Exec=/opt/vpad/vpad --settings
+Icon=preferences-system
+Terminal=false
+Categories=Settings;Utility;
+EOF
+
+cat <<'EOF' > "$STAGE/DEBIAN/postinst"
+#!/usr/bin/env bash
+set -e
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database -q /usr/share/applications || true
+fi
+EOF
+chmod 755 "$STAGE/DEBIAN/postinst"
 
 cat <<EOF > "$STAGE/DEBIAN/control"
 Package: vpad
@@ -48,7 +69,7 @@ Description: Local-first Whisper voice dictation & Prompt Mode agent
  using faster-whisper with optional KV cloud sync.
 EOF
 
-dpkg-deb --build "$STAGE" "$ROOT/dist/vpad_${VERSION}_${ARCH}.deb"
+dpkg-deb --root-owner-group --build "$STAGE" "$ROOT/dist/vpad_${VERSION}_${ARCH}.deb"
 tar -C "$ROOT/dist" -czf "$ROOT/dist/vpad-linux-${ARCH}.tar.gz" vpad
 
 echo "[OK] Built:"
