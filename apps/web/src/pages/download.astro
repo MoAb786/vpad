@@ -49,24 +49,24 @@ import Base from '../layouts/Base.astro';
           <h2 class="text-xl sm:text-2xl font-display font-black text-ink">Linux Installation &amp; Setup</h2>
           <p class="text-xs text-body mt-0.5 font-medium">Ubuntu, Debian, Fedora, Arch · GNOME, KDE, Hyprland (X11 &amp; Wayland)</p>
         </div>
-        <span class="px-2.5 py-1 rounded bg-signature-mint border border-ink text-[11px] font-mono font-bold text-ink self-start">Python 3.10+</span>
+        <span class="px-2.5 py-1 rounded bg-signature-mint border border-ink text-[11px] font-mono font-bold text-ink self-start">Python 3.10–3.13</span>
       </div>
 
       <div class="space-y-4">
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-xs font-bold uppercase tracking-wider text-ink">1. Clone &amp; Install Dependencies</span>
-            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="git clone https://github.com/MoAb786/vpad.git && cd vpad && pip install -e .">Copy</button>
+            <span class="text-xs font-bold uppercase tracking-wider text-ink">1. Clone &amp; Run Installer</span>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="git clone https://github.com/MoAb786/vpad.git && cd vpad && chmod +x install_linux.sh && ./install_linux.sh">Copy</button>
           </div>
-          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">git clone https://github.com/MoAb786/vpad.git &amp;&amp; cd vpad &amp;&amp; pip install -e .</pre>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">git clone https://github.com/MoAb786/vpad.git &amp;&amp; cd vpad &amp;&amp; chmod +x install_linux.sh &amp;&amp; ./install_linux.sh</pre>
         </div>
 
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-xs font-bold uppercase tracking-wider text-ink">2. Bind Ctrl+Space Hotkey (GNOME On-Demand, 0% Idle CPU)</span>
-            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="./setup.sh">Copy</button>
+            <span class="text-xs font-bold uppercase tracking-wider text-ink">2. Launch Vpad</span>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="./run_vpad.sh">Copy</button>
           </div>
-          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">./setup.sh</pre>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">./run_vpad.sh</pre>
         </div>
 
         <div>
@@ -78,6 +78,10 @@ import Base from '../layouts/Base.astro';
 sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger /dev/uinput
 systemctl --user enable --now ydotoold.service</pre>
         </div>
+
+        <div class="p-4 rounded-xl bg-signature-cream border-2 border-ink text-xs text-body leading-relaxed">
+          <strong class="text-ink">GNOME Zero-Idle Tip:</strong> <code class="font-mono">./install_linux.sh</code> creates an isolated <code class="font-mono">.venv</code>, verifies dependencies, and can optionally run <code class="font-mono bg-signature-yellow px-1 rounded">./setup.sh</code> to bind <kbd class="px-1 bg-canvas-pure border border-ink rounded font-mono">Ctrl + Space</kbd> on-demand in GNOME with 0% background CPU.
+        </div>
       </div>
     </div>
 
@@ -86,31 +90,30 @@ systemctl --user enable --now ydotoold.service</pre>
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-hairline pb-4">
         <div>
           <h2 class="text-xl sm:text-2xl font-display font-black text-ink">macOS Installation &amp; Setup</h2>
-          <p class="text-xs text-body mt-0.5 font-medium">Apple Silicon (M1–M4) &amp; Intel Macs · macOS 13+</p>
+          <p class="text-xs text-body mt-0.5 font-medium">Apple Silicon (arm64) &amp; Intel (x86_64) Macs</p>
         </div>
-        <span class="px-2.5 py-1 rounded bg-signature-mint border border-ink text-[11px] font-mono font-bold text-ink self-start">Homebrew + Python 3.10+</span>
+        <span class="px-2.5 py-1 rounded bg-signature-mint border border-ink text-[11px] font-mono font-bold text-ink self-start">Python 3.10–3.13</span>
       </div>
 
       <div class="space-y-4">
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-xs font-bold uppercase tracking-wider text-ink">1. Install PortAudio &amp; Vpad</span>
-            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="brew install portaudio && git clone https://github.com/MoAb786/vpad.git && cd vpad && pip install -e .">Copy</button>
+            <span class="text-xs font-bold uppercase tracking-wider text-ink">1. Clone &amp; Run Installer</span>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="git clone https://github.com/MoAb786/vpad.git && cd vpad && chmod +x install_macos.sh && ./install_macos.sh">Copy</button>
           </div>
-          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto whitespace-pre-wrap">brew install portaudio
-git clone https://github.com/MoAb786/vpad.git &amp;&amp; cd vpad &amp;&amp; pip install -e .</pre>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">git clone https://github.com/MoAb786/vpad.git &amp;&amp; cd vpad &amp;&amp; chmod +x install_macos.sh &amp;&amp; ./install_macos.sh</pre>
         </div>
 
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-xs font-bold uppercase tracking-wider text-ink">2. Start the Desktop Agent</span>
-            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="python3 -m apps.desktop.main">Copy</button>
+            <span class="text-xs font-bold uppercase tracking-wider text-ink">2. Launch Vpad</span>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="./run_vpad.sh">Copy</button>
           </div>
-          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">python3 -m apps.desktop.main</pre>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">./run_vpad.sh</pre>
         </div>
 
         <div class="p-4 rounded-xl bg-signature-cream border-2 border-ink text-xs text-body leading-relaxed">
-          <strong class="text-ink">Permissions Tip:</strong> Grant <strong>Microphone</strong> and <strong>Accessibility</strong> access to your Terminal in <em>System Settings → Privacy &amp; Security</em>. If <code class="font-mono">Ctrl+Space</code> is used by macOS Input Sources, set <code class="font-mono bg-signature-yellow px-1 rounded">VPAD_HOTKEY=alt+space</code> in <code class="font-mono">.env</code>.
+          <strong class="text-ink">Permissions &amp; Hotkey Tip:</strong> Grant <strong>Microphone</strong>, <strong>Input Monitoring</strong>, and <strong>Accessibility</strong> access to your Terminal (or IDE) in <em>System Settings → Privacy &amp; Security</em>, then restart it. Default macOS hotkey is <code class="font-mono bg-signature-yellow px-1 rounded">Ctrl+Shift+Space</code> (customize via <code class="font-mono">VPAD_HOTKEY</code> in <code class="font-mono">.env</code>).
         </div>
       </div>
     </div>
@@ -120,30 +123,30 @@ git clone https://github.com/MoAb786/vpad.git &amp;&amp; cd vpad &amp;&amp; pip 
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b-2 border-hairline pb-4">
         <div>
           <h2 class="text-xl sm:text-2xl font-display font-black text-ink">Windows 10 / 11 Installation &amp; Setup</h2>
-          <p class="text-xs text-body mt-0.5 font-medium">PowerShell · Clipboard + Ctrl+V instant injection into any Windows app</p>
+          <p class="text-xs text-body mt-0.5 font-medium">Command Prompt / PowerShell · Clipboard + Ctrl+V instant injection into any Windows app</p>
         </div>
-        <span class="px-2.5 py-1 rounded bg-signature-peach border border-ink text-[11px] font-mono font-bold text-ink self-start">Python 3.10+</span>
+        <span class="px-2.5 py-1 rounded bg-signature-peach border border-ink text-[11px] font-mono font-bold text-ink self-start">Python 3.10–3.13</span>
       </div>
 
       <div class="space-y-4">
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-xs font-bold uppercase tracking-wider text-ink">1. Clone &amp; Install (PowerShell)</span>
-            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="git clone https://github.com/MoAb786/vpad.git; cd vpad; pip install -e .">Copy</button>
+            <span class="text-xs font-bold uppercase tracking-wider text-ink">1. Clone &amp; Run Installer (Command Prompt)</span>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="git clone https://github.com/MoAb786/vpad.git && cd vpad && install_windows.bat">Copy</button>
           </div>
-          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">git clone https://github.com/MoAb786/vpad.git; cd vpad; pip install -e .</pre>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">git clone https://github.com/MoAb786/vpad.git &amp;&amp; cd vpad &amp;&amp; install_windows.bat</pre>
         </div>
 
         <div>
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-xs font-bold uppercase tracking-wider text-ink">2. Launch Agent</span>
-            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd="python -m apps.desktop.main">Copy</button>
+            <button type="button" class="copy-cmd-btn px-2.5 py-1 rounded-lg border border-ink bg-surface-soft hover:bg-signature-yellow text-[11px] font-mono font-bold text-ink transition" data-cmd=".venv\Scripts\python.exe -m apps.desktop.main">Copy</button>
           </div>
-          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">python -m apps.desktop.main</pre>
+          <pre class="bg-surface-soft border-2 border-ink rounded-xl p-3.5 font-mono text-xs text-ink overflow-x-auto">.venv\Scripts\python.exe -m apps.desktop.main</pre>
         </div>
 
         <div class="p-4 rounded-xl bg-signature-cream border-2 border-ink text-xs text-body leading-relaxed">
-          <strong class="text-ink">Silent Autostart:</strong> Press <kbd class="px-1 bg-canvas-pure border border-ink rounded font-mono">Win + R</kbd>, type <code class="font-mono">shell:startup</code>, and add a shortcut running <code class="font-mono bg-signature-yellow px-1 rounded">pythonw.exe -m apps.desktop.main</code> so Vpad starts quietly with Windows.
+          <strong class="text-ink">Silent Autostart:</strong> <code class="font-mono">install_windows.bat</code> creates an isolated <code class="font-mono">.venv</code> and can optionally add a <code class="font-mono bg-signature-yellow px-1 rounded">pythonw.exe</code> shortcut to <code class="font-mono">shell:startup</code> so Vpad starts quietly with Windows.
         </div>
       </div>
     </div>
@@ -173,7 +176,7 @@ git clone https://github.com/MoAb786/vpad.git &amp;&amp; cd vpad &amp;&amp; pip 
   <section class="bg-canvas-pure border-2 border-ink rounded-2xl p-6 shadow-editorial-pop flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
     <div class="text-xs text-body space-y-1">
       <div class="font-display font-black text-base text-ink">System Requirements &amp; Source Code</div>
-      <p>Python 3.10+ · ~140 MB RAM (<code class="font-mono">base.en</code> int8) · Works offline · Open-source on GitHub</p>
+      <p>Python 3.10–3.13 · ~140 MB RAM (<code class="font-mono">base.en</code> int8) · Works offline · Open-source on GitHub</p>
     </div>
     <a
       href="https://github.com/MoAb786/vpad"

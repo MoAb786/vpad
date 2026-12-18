@@ -27,11 +27,15 @@ fi
 rm -f "$AUTOSTART_DIR/vpad.desktop"
 
 # 2. Create on-demand toggle wrapper script (logs to ~/.local/share/vpad/vpad.log)
+PY_EXEC="$PROJECT_DIR/.venv/bin/python"
+if [[ ! -x "$PY_EXEC" ]]; then
+  PY_EXEC="$(command -v python3)"
+fi
 cat <<EOF > "$TOGGLE_CMD"
 #!/usr/bin/env bash
 mkdir -p "\$HOME/.local/share/vpad"
 cd "$PROJECT_DIR"
-exec /usr/bin/python3 -m apps.desktop.main --toggle >> "\$HOME/.local/share/vpad/vpad.log" 2>&1
+exec "$PY_EXEC" -m apps.desktop.main --toggle >> "\$HOME/.local/share/vpad/vpad.log" 2>&1
 EOF
 chmod +x "$TOGGLE_CMD"
 

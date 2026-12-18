@@ -184,28 +184,34 @@ Before dictating, open **System Settings → Privacy & Security** and enable the
 
 ### Linux (X11 / Wayland)
 
-#### 1. Prerequisites
+**Compatibility & Requirements:**
+- **Python 3.10 – 3.13** (`python3-venv`, `python3-tk` for floating HUD) and **Git**.
+- **System helpers:** `xdotool` + `xclip` (X11) or `wl-clipboard` + `ydotool` (Wayland), and `libportaudio2` if needed:
+  ```bash
+  sudo apt install python3-venv python3-tk xdotool xclip libportaudio2
+  ```
+  *(On Wayland, optional tools `wl-clipboard`, `wtype`, or `ydotool` are also supported.)*
 
-```bash
-sudo apt install python3-tk xdotool portaudio19-dev libasound2-dev
-```
-
-*(On Wayland, optional tools `wl-clipboard`, `wtype`, or `ydotool` are also supported.)*
-
-#### 2. Install & Run
+#### 1. Install Vpad
 
 ```bash
 git clone https://github.com/MoAb786/vpad.git
 cd vpad
-python3 -m venv .venv
-.venv/bin/pip install --upgrade pip setuptools wheel
-.venv/bin/pip install -e .
+chmod +x install_linux.sh
+./install_linux.sh
+```
+
+The installer checks Python (`3.10–3.13`), Tkinter, and clipboard/paste helpers, creates `.venv`, installs dependencies, runs `compileall`, verifies `vpad --help`, and optionally binds `Ctrl + Space` on-demand in GNOME (`./setup.sh`).
+
+#### 2. Launch Vpad
+
+```bash
 ./run_vpad.sh
 ```
 
 Press **`Ctrl + Space`** anywhere to dictate (`Esc` cancels).
 
-#### 3. Background Service / On-Demand Toggle (Linux)
+#### 3. Background Service, Updating & Uninstalling (Linux)
 
 - **GNOME On-Demand Toggle (zero idle RAM/CPU, Wayland & X11):**
   ```bash
@@ -217,6 +223,16 @@ Press **`Ctrl + Space`** anywhere to dictate (`Esc` cancels).
   cp vpad.service ~/.config/systemd/user/
   systemctl --user daemon-reload
   systemctl --user enable --now vpad.service
+  ```
+- **Update Vpad:**
+  ```bash
+  cd vpad
+  git pull
+  ./.venv/bin/python -m pip install -e .
+  ```
+- **Uninstall Vpad:**
+  ```bash
+  ./uninstall_linux.sh
   ```
 
 ---

@@ -11,7 +11,7 @@ VENV_PY="$PROJECT_DIR/.venv/bin/python"
 
 if [[ ! -x "$VENV_PY" ]]; then
   echo "[ERROR] Virtual environment not found at: $VENV_PY" >&2
-  echo "Run ./install_macos.sh first (or python3 -m venv .venv && .venv/bin/pip install -e .)." >&2
+  echo "Run ./install_linux.sh (Linux) or ./install_macos.sh (macOS) first." >&2
   exit 1
 fi
 
