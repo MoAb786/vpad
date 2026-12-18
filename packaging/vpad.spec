@@ -11,9 +11,15 @@ block_cipher = None
 ROOT = Path(SPECPATH).resolve().parent
 
 datas = []
+WEB_DIST = ROOT / "apps" / "web" / "dist"
+if WEB_DIST.is_dir():
+    datas.append((str(WEB_DIST), "apps/web/dist"))
+
 binaries = []
 hiddenimports = [
     "apps.desktop.settings_ui",
+    "apps.desktop.local_server",
+    "apps.desktop.app_window",
     "tkinter",
     "tkinter.ttk",
 ]
@@ -62,6 +68,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon=str(ROOT / "packaging" / "assets" / "vpad.ico") if sys.platform == "win32" else None,
 )
 
 coll = COLLECT(
@@ -76,10 +83,13 @@ coll = COLLECT(
 )
 
 if sys.platform == "darwin":
+    icns_path = ROOT / "packaging" / "assets" / "vpad.icns"
+    png_path = ROOT / "packaging" / "assets" / "vpad-512.png"
+    mac_icon = str(icns_path) if icns_path.is_file() else (str(png_path) if png_path.is_file() else None)
     app = BUNDLE(
         coll,
         name="Vpad.app",
-        icon=None,
+        icon=mac_icon,
         bundle_identifier="app.vpad.desktop",
         info_plist={
             "NSMicrophoneUsageDescription": "Vpad needs microphone access for local Whisper voice dictation.",

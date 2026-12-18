@@ -28,7 +28,7 @@
         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
         <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 border border-ink"></span>
       `;
-      text.textContent = 'Cloudflare KV Active';
+      text.textContent = health.backend === 'local-sqlite' ? 'Local SQLite Active' : 'Cloudflare KV Active';
     } else {
       indicator.innerHTML = '<span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-sky-500 border border-ink"></span>';
       text.textContent = 'Local-First (IndexedDB)';

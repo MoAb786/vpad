@@ -166,13 +166,17 @@ async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutMs = 350
 
 export interface SyncStatusInfo {
   available: boolean;
-  backend: 'cloudflare-kv' | 'local-only';
+  backend: 'cloudflare-kv' | 'local-sqlite' | 'local-only';
+  desktop?: boolean;
 }
 
 export async function checkCloudHealth(): Promise<SyncStatusInfo> {
-  const res = await apiFetch<{ ok?: boolean; backend?: string }>('/api/health', {}, 2000);
+  const res = await apiFetch<{ ok?: boolean; backend?: string; desktop?: boolean }>('/api/health', {}, 2000);
   if (res?.ok && res.backend === 'cloudflare-kv') {
-    return { available: true, backend: 'cloudflare-kv' };
+    return { available: true, backend: 'cloudflare-kv', desktop: Boolean(res.desktop) };
+  }
+  if (res?.ok && res.backend === 'local-sqlite') {
+    return { available: true, backend: 'local-sqlite', desktop: Boolean(res.desktop) };
   }
   return { available: false, backend: 'local-only' };
 }

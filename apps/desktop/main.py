@@ -22,6 +22,12 @@ if os.name == "nt":
 else:
     import fcntl
 
+from apps.desktop.app_window import (
+    LoadingSplash,
+    open_workspace_window,
+    read_active_url,
+    write_active_url,
+)
 from apps.desktop.config import config, get_env_file_path, is_frozen
 from apps.desktop.context import AppContext, get_active_context
 from apps.desktop.database import Database
@@ -29,6 +35,7 @@ from apps.desktop.dictionary import PersonalDictionary
 from apps.desktop.hotkey import HotkeyController
 from apps.desktop.indicator import IndicatorHUD
 from apps.desktop.injector import inject
+from apps.desktop.local_server import LocalWorkspaceServer
 from apps.desktop.processor import convert_to_prompt, process_with_mode
 from apps.desktop.recorder import Recorder, play_cue
 from apps.desktop.sync import SyncWorker
@@ -36,13 +43,20 @@ from apps.desktop.transcriber import Transcriber
 
 
 class Agent:
-    def __init__(self, one_shot: bool = False, initial_prompt_mode: bool = False) -> None:
+    def __init__(
+        self,
+        one_shot: bool = False,
+        initial_prompt_mode: bool = False,
+        open_ui: bool = True,
+    ) -> None:
         self._one_shot = one_shot
         self._initial_prompt_mode = initial_prompt_mode
+        self._open_ui = open_ui
         self._recording = False
         self._prompt_mode = False
         self._active_context = AppContext()
         self._db = Database()
+        self._local_server: LocalWorkspaceServer | None = None
         self._dictionary = PersonalDictionary()
         self._transcriber = Transcriber()
         self._recorder = Recorder()
@@ -261,10 +275,30 @@ class Agent:
             self._worker_thread.start()
             self._event_queue.put("start_prompt" if self._initial_prompt_mode else "start")
             return
+
+        splash: LoadingSplash | None = None
+        if self._open_ui:
+            splash = LoadingSplash()
+            splash.start("Starting local SQLite workspace…")
+
+        self._local_server = LocalWorkspaceServer(self._db)
+        local_url = self._local_server.start()
+        write_active_url(config.db_path.parent, local_url)
+        print(f"🌐 Local workspace ready at {local_url}", flush=True)
+
+        if splash is not None:
+            splash.update(f"Loading Whisper model ({config.model})…")
         self._transcriber.wait_until_ready()
+
         self._worker_thread.start()
         self._hotkey.start(callback=self._on_hotkey_event)
+
+        if splash is not None:
+            splash.update("Ready!")
+            splash.close()
         self._indicator.show_ready(config.hotkey, config.prompt_hotkey)
+        if self._open_ui:
+            open_workspace_window(local_url)
 
     def stop(self) -> None:
         print("\n🛑 Shutting down…", flush=True)
@@ -276,6 +310,13 @@ class Agent:
         self._event_queue.put("quit")
         if self._worker_thread.is_alive():
             self._worker_thread.join(timeout=2.0)
+        if self._local_server is not None:
+            self._local_server.stop()
+            self._local_server = None
+        try:
+            (config.db_path.parent / "vpad.url").unlink(missing_ok=True)
+        except Exception:
+            pass
         self._sync.stop()
         self._db.close()
         print("👋 Goodbye.", flush=True)
@@ -378,6 +419,11 @@ def main() -> None:
         action="store_true",
         help="Open the Vpad Setup & Settings window before starting.",
     )
+    parser.add_argument(
+        "--headless",
+        action="store_true",
+        help="Start the local server and dictation agent without opening the workspace window.",
+    )
     args = parser.parse_args()
 
     if args.list_devices:
@@ -409,6 +455,10 @@ def main() -> None:
             pass
     if lock_fp is None:
         if args.toggle and _signal_running_instance(prompt_mode=args.prompt):
+            sys.exit(0)
+        active_url = read_active_url(config.db_path.parent)
+        if active_url and not args.headless and not args.toggle:
+            open_workspace_window(active_url)
             sys.exit(0)
         print(
             "⚠️  Another Vpad desktop agent is already running. Exiting duplicate instance.",
@@ -445,7 +495,11 @@ def main() -> None:
         signal.signal(signal.SIGUSR2, _sigusr2)
 
     pid_path.write_text(str(os.getpid()), encoding="utf-8")
-    agent = Agent(one_shot=args.toggle, initial_prompt_mode=args.prompt)
+    agent = Agent(
+        one_shot=args.toggle,
+        initial_prompt_mode=args.prompt,
+        open_ui=not args.headless,
+    )
     agent.start()
 
     try:

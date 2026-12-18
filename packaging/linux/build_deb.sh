@@ -13,9 +13,20 @@ if [[ ! -d "$DIST_DIR" ]]; then
 fi
 
 rm -rf "$STAGE"
-mkdir -p "$STAGE/DEBIAN" "$STAGE/opt/vpad" "$STAGE/usr/local/bin" "$STAGE/usr/share/applications"
+mkdir -p "$STAGE/DEBIAN" "$STAGE/opt/vpad" "$STAGE/usr/local/bin" "$STAGE/usr/share/applications" \
+  "$STAGE/usr/share/icons/hicolor/512x512/apps" \
+  "$STAGE/usr/share/icons/hicolor/256x256/apps" \
+  "$STAGE/usr/share/icons/hicolor/scalable/apps"
+chmod 755 "$STAGE/DEBIAN"
 
 cp -a "$DIST_DIR/." "$STAGE/opt/vpad/"
+cp "$ROOT/packaging/assets/vpad-512.png" "$STAGE/usr/share/icons/hicolor/512x512/apps/vpad.png"
+cp "$ROOT/packaging/assets/vpad-256.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/vpad.png"
+cp "$ROOT/packaging/assets/vpad.svg" "$STAGE/usr/share/icons/hicolor/scalable/apps/vpad.svg"
+chmod 644 \
+  "$STAGE/usr/share/icons/hicolor/512x512/apps/vpad.png" \
+  "$STAGE/usr/share/icons/hicolor/256x256/apps/vpad.png" \
+  "$STAGE/usr/share/icons/hicolor/scalable/apps/vpad.svg"
 
 cat <<'EOF' > "$STAGE/usr/local/bin/vpad"
 #!/usr/bin/env bash
@@ -30,7 +41,7 @@ Name=Vpad
 GenericName=Voice Dictation & Prompt Mode
 Comment=Local Whisper dictation (Ctrl+Space) and Prompt Mode (F9)
 Exec=/opt/vpad/vpad
-Icon=audio-input-microphone
+Icon=vpad
 Terminal=false
 Categories=Utility;AudioVideo;
 EOF
@@ -53,6 +64,9 @@ set -e
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database -q /usr/share/applications || true
 fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+fi
 EOF
 chmod 755 "$STAGE/DEBIAN/postinst"
 
@@ -68,6 +82,7 @@ Description: Local-first Whisper voice dictation & Prompt Mode agent
  Offline speech-to-text dictation (Ctrl+Space) and Prompt Mode (F9)
  using faster-whisper with optional KV cloud sync.
 EOF
+chmod 644 "$STAGE/DEBIAN/control"
 
 dpkg-deb --root-owner-group --build "$STAGE" "$ROOT/dist/vpad_${VERSION}_${ARCH}.deb"
 tar -C "$ROOT/dist" -czf "$ROOT/dist/vpad-linux-${ARCH}.tar.gz" vpad

@@ -72,14 +72,14 @@ vpad/
 
 ## 💻 Desktop Installation & Setup
 
-### Option 1: Standalone App (No Terminal / Python Required)
+### Option 1: All-in-One Standalone App (Web Workspace + Local Whisper, No Terminal Required)
 
-Download the pre-built binary for your OS from [**GitHub Releases**](https://github.com/MoAb786/vpad/releases/latest):
-- **Windows:** `Vpad-Setup-x64.exe` (one-click installer with optional Windows Startup & built-in GUI Settings) or `Vpad-Windows-x64.zip`
-- **Linux:** `vpad_0.1.1_amd64.deb` (Ubuntu/Debian) or `vpad-linux-amd64.tar.gz`
+Download the pre-built all-in-one app for your OS from [**GitHub Releases**](https://github.com/MoAb786/vpad/releases/latest):
+- **Windows:** `Vpad-Setup-x64.exe` (one-click installer with optional Windows Startup) or `Vpad-Windows-x64.zip`
+- **Linux:** `vpad_<version>_amd64.deb` (Ubuntu/Debian) or `vpad-linux-amd64.tar.gz`
 - **macOS:** `Vpad-macOS-arm64.tar.gz` (`Vpad.app`)
 
-On first launch, the standalone app opens a **Setup & Settings GUI** (`--settings`) where you can choose your Whisper model (`base` / `small` for 99+ languages, `base.en` for English), review **`Ctrl + Space`** & **`F9` (Prompt Mode)**, and optionally attach a KV Sync Key.
+Every standalone release bundles **both** the local **Vpad Web Workspace** (Notes, Tasks, History, Snippets, AI Modes, Audio File Transcriber, Settings) and the **Whisper dictation / Prompt Mode agent** (`Ctrl + Space` & `F9`) backed by the same local SQLite database (`vpad.db`). On launch, Vpad shows a loading splash while Whisper initializes, then opens your local workspace automatically. You can stay 100% local or add your Cloudflare Worker URL + Sync Key in **Settings → Desktop Agent & Cloud Shift** anytime.
 
 ---
 

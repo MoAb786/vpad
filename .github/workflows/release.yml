@@ -14,13 +14,20 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build bundled web workspace
+        run: |
+          npm --prefix apps/web ci
+          npm --prefix apps/web run build
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install dependencies & PyInstaller
         run: |
           python -m pip install --upgrade pip setuptools wheel
-          python -m pip install -e . pyinstaller
+          python -m pip install -e . pyinstaller pillow
       - name: Build Windows binary
         run: pyinstaller --noconfirm packaging/vpad.spec
       - name: Create portable ZIP
@@ -42,6 +49,13 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build bundled web workspace
+        run: |
+          npm --prefix apps/web ci
+          npm --prefix apps/web run build
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -69,13 +83,20 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build bundled web workspace
+        run: |
+          npm --prefix apps/web ci
+          npm --prefix apps/web run build
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install dependencies & PyInstaller
         run: |
           python -m pip install --upgrade pip setuptools wheel
-          python -m pip install -e . pyinstaller
+          python -m pip install -e . pyinstaller pillow
       - name: Build macOS .app & .tar.gz
         run: |
           pyinstaller --noconfirm packaging/vpad.spec
