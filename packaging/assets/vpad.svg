@@ -1,12 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <defs>
-    <!-- Hard ink drop shadow filter matching shadow-editorial-pop-sm -->
-    <filter id="shadow" x="-10%" y="-10%" width="130%" height="130%">
-      <feDropShadow dx="16" dy="16" stdDeviation="0" flood-color="#181d26" flood-opacity="1"/>
-    </filter>
-  </defs>
+  <!-- Hard ink drop shadow matching shadow-editorial-pop-sm (no SVG filter required) -->
+  <rect x="48" y="48" width="432" height="432" rx="110" fill="#181d26"/>
 
-  <!-- Editorial Rounded Badge with 2px proportional border and warm shadow -->
+  <!-- Editorial Rounded Badge with 28px dark ink border and coral fill -->
   <rect
     x="32"
     y="32"
@@ -16,7 +12,6 @@
     fill="#e24329"
     stroke="#181d26"
     stroke-width="28"
-    filter="url(#shadow)"
   />
 
   <!-- Clean crisp microphone icon matching navbar -->
