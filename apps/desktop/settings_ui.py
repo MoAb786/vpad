@@ -5,9 +5,12 @@ Allows users to configure model, language, hotkeys, and optional KV sync key wit
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
-from apps.desktop.config import config, get_env_file_path
+from apps.desktop.config import config, get_env_file_path, is_frozen
 
 
 def _read_env_dict(env_path: Path) -> dict[str, str]:
@@ -137,6 +140,7 @@ def show_settings_dialog(first_run: bool = False) -> bool:
         config.prompt_hotkey = updates["VPAD_PROMPT_HOTKEY"]
         config.cloud_url = updates["VPAD_CLOUD_URL"].rstrip("/")
         config.sync_token = updates["VPAD_SYNC_TOKEN"]
+        _bind_gnome_wayland_shortcuts_if_applicable()
         saved["ok"] = True
         root.destroy()
 
@@ -182,3 +186,33 @@ def show_settings_dialog(first_run: bool = False) -> bool:
 
     root.mainloop()
     return saved["ok"] or not first_run
+
+
+def _bind_gnome_wayland_shortcuts_if_applicable() -> None:
+    """Bind Ctrl+Space and F9 in GNOME so Wayland users get working global hotkeys."""
+    if not sys.platform.startswith("linux") or not shutil.which("gsettings"):
+        return
+    try:
+        cmd_base = sys.executable if is_frozen() else (shutil.which("vpad") or f"{sys.executable} -m apps.desktop.main")
+        schema = "org.gnome.settings-daemon.plugins.media-keys"
+        p1 = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/vpad/"
+        p2 = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/vpad-prompt/"
+        existing = subprocess.check_output(["gsettings", "get", schema, "custom-keybindings"], text=True).strip()
+        import ast
+        items = ast.literal_eval(existing.replace("@as ", "")) if existing else []
+        if not isinstance(items, list):
+            items = []
+        for p in (p1, p2):
+            if p not in items:
+                items.append(p)
+        subprocess.run(["gsettings", "set", schema, "custom-keybindings", str(items)], check=False)
+        for path, name, cmd, binding in (
+            (p1, "Vpad Voice Dictation", f"{cmd_base} --toggle", "<Control>space"),
+            (p2, "Vpad Prompt Mode", f"{cmd_base} --toggle --prompt", "F9"),
+        ):
+            s = f"{schema}.custom-keybinding:{path}"
+            subprocess.run(["gsettings", "set", s, "name", name], check=False)
+            subprocess.run(["gsettings", "set", s, "command", cmd], check=False)
+            subprocess.run(["gsettings", "set", s, "binding", binding], check=False)
+    except Exception:
+        pass

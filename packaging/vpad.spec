@@ -18,7 +18,11 @@ hiddenimports = [
     "tkinter.ttk",
 ]
 
-for pkg in ("faster_whisper", "ctranslate2", "av", "onnxruntime", "sounddevice", "pynput", "supabase"):
+pkgs = ["faster_whisper", "ctranslate2", "av", "onnxruntime", "sounddevice", "pynput", "supabase"]
+if sys.platform.startswith("linux"):
+    pkgs += ["Xlib", "evdev"]
+
+for pkg in pkgs:
     d, b, h = collect_all(pkg)
     datas += d
     binaries += b

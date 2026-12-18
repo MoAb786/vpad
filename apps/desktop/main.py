@@ -264,6 +264,7 @@ class Agent:
         self._transcriber.wait_until_ready()
         self._worker_thread.start()
         self._hotkey.start(callback=self._on_hotkey_event)
+        self._indicator.show_ready(config.hotkey, config.prompt_hotkey)
 
     def stop(self) -> None:
         print("\n🛑 Shutting down…", flush=True)
@@ -384,13 +385,28 @@ def main() -> None:
         return
 
     env_path = get_env_file_path()
+    restarted_from_settings = False
     if args.settings or (is_frozen() and not env_path.exists()):
         from apps.desktop.settings_ui import show_settings_dialog
 
         if not show_settings_dialog(first_run=not env_path.exists()):
             return
+        restarted_from_settings = True
 
     lock_fp = _acquire_single_instance_lock()
+    if lock_fp is None and restarted_from_settings:
+        # Restart any already-running background instance so new settings take effect immediately.
+        pid_file = config.db_path.parent / "vpad.pid"
+        try:
+            old_pid = int(pid_file.read_text(encoding="utf-8").strip())
+            os.kill(old_pid, getattr(signal, "SIGTERM", 15))
+            for _ in range(20):
+                time.sleep(0.15)
+                lock_fp = _acquire_single_instance_lock()
+                if lock_fp is not None:
+                    break
+        except Exception:
+            pass
     if lock_fp is None:
         if args.toggle and _signal_running_instance(prompt_mode=args.prompt):
             sys.exit(0)

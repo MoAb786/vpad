@@ -59,6 +59,10 @@ class IndicatorHUD:
     def show_error(self, message: str = "") -> None:
         self._cmd_queue.put(("error", message, ""))
 
+    def show_ready(self, hotkey: str, prompt_hotkey: str = "") -> None:
+        label = f"Vpad Ready · {hotkey}" + (f" | {prompt_hotkey}" if prompt_hotkey else "")
+        self._cmd_queue.put(("ready", label, "READY"))
+
     def show_cancelled(self) -> None:
         self._cmd_queue.put(("error", "Cancelled", ""))
 
@@ -257,6 +261,20 @@ class IndicatorHUD:
                 )
                 self._show_window()
                 self._auto_hide_timer = self._root.after(1400, self._hide_window)
+
+            elif action == "ready":
+                self._is_recording_anim = False
+                self._wave_canvas.pack_forget()
+                self._set_palette(
+                    bg="#a8d8c4",
+                    dot_text="●",
+                    dot_fg="#0a2e0e",
+                    text=val or "Vpad Ready",
+                    badge=extra or "READY",
+                    badge_bg="#f4d35e",
+                )
+                self._show_window()
+                self._auto_hide_timer = self._root.after(2600, self._hide_window)
 
             elif action == "error":
                 self._is_recording_anim = False
