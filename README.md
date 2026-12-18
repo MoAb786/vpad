@@ -16,7 +16,7 @@ All transcripts are persisted locally to an offline SQLite outbox and can option
 2. **Everywhere Text Injection**
    - **Windows:** `Ctrl + Space` toggles/holds dictation; inserts text via clipboard + `Ctrl + V` (retaining prior clipboard).
    - **macOS:** `Ctrl + Shift + Space` default (avoids macOS Input Source `Ctrl + Space` and Spotlight `Cmd + Space` conflicts); inserts text via `pbcopy` + `Cmd + V`.
-   - **Linux:** `Ctrl + Space` toggles/holds dictation; pastes via `Ctrl + Shift + V` in terminals and `Ctrl + V` in GUI apps (`xdotool` / `ydotool` / `pynput`).
+   - **Prompt Mode (`F9`):** Press `F9` on Linux, Windows, or macOS to speak rough thoughts and paste a structured AI prompt.
 
 3. **Floating Editorial HUD Indicator**
    - Non-focus-stealing floating Tkinter capsule with live 6-bar waveform and active app context pill (`TERMINAL`, `CODE`, `CHAT`, `EMAIL`, `NOTES`, `BROWSER`).
