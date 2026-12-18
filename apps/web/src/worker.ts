@@ -19,6 +19,7 @@ interface KVNamespace {
 export interface Env {
   ASSETS: AssetsFetcher;
   VPAD_KV?: KVNamespace;
+  ALLOW_PUBLIC_SYNC_KEYS?: string;
 }
 
 interface TranscriptionRecord {
@@ -220,6 +221,23 @@ export default {
 
     const kv = env.VPAD_KV;
     const nsKey = await resolveNamespaceKey(request);
+
+    if (
+      env.ALLOW_PUBLIC_SYNC_KEYS === 'false' &&
+      request.method !== 'GET' &&
+      request.method !== 'HEAD'
+    ) {
+      const existing = await kv.get(nsKey, 'json');
+      if (existing === null) {
+        return jsonResponse(
+          {
+            error:
+              'Public cloud sync keys are disabled on this instance. Vpad runs 100% locally in your browser, or deploy your own free Cloudflare Worker (npx wrangler deploy) for personal sync.',
+          },
+          403
+        );
+      }
+    }
 
     // Full state snapshot or bulk merge sync
     if (url.pathname === '/api/sync') {

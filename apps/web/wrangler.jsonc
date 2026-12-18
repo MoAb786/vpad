@@ -14,5 +14,8 @@
       "binding": "VPAD_KV",
       "id": "00f111af8ad642e699812eaf00cdaa62"
     }
-  ]
+  ],
+  "vars": {
+    "ALLOW_PUBLIC_SYNC_KEYS": "false"
+  }
 }
