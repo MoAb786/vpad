@@ -451,6 +451,7 @@ export default {
           audio_mime: item.audio_mime ?? null,
           audio_duration_s: item.audio_duration_s ?? null,
           audio_size_bytes: item.audio_size_bytes ?? null,
+          pinned: Boolean(item.pinned),
           updated_at: item.updated_at || new Date().toISOString(),
         });
         store.notes.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
