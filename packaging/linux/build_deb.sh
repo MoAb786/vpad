@@ -23,7 +23,7 @@ exec /opt/vpad/vpad "$@"
 EOF
 chmod 755 "$STAGE/usr/local/bin/vpad"
 
-cat <<'EOF' > "$STAGE/usr/share/applications/vpad.desktop"
+cat <<'EOF' > "$STAGE/usr/share/applications/vpad-desktop.desktop"
 [Desktop Entry]
 Type=Application
 Name=Vpad
