@@ -43,7 +43,7 @@ Comment=Local Whisper dictation (Ctrl+Space) and Prompt Mode (F9)
 Exec=/opt/vpad/vpad
 Icon=vpad
 Terminal=false
-StartupWMClass=vpad-desktop
+StartupWMClass=chrome-127.0.0.1__-Default
 Categories=Utility;AudioVideo;
 EOF
 
