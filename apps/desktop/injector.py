@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import time
 
 from typing import Any
@@ -41,6 +42,31 @@ def _is_wayland() -> bool:
 
 def _read_clipboard() -> tuple[str | None, bool]:
     """Read current clipboard text safely. Returns `(text, ok)`."""
+    if sys.platform == "darwin":
+        if shutil.which("pbpaste"):
+            try:
+                res = subprocess.run(
+                    ["pbpaste"],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=0.35,
+                )
+                if res.returncode == 0:
+                    return res.stdout, True
+            except Exception:
+                pass
+        try:
+            return pyperclip.paste(), True
+        except Exception:
+            return None, False
+
+    if os.name == "nt":
+        try:
+            return pyperclip.paste(), True
+        except Exception:
+            return None, False
+
     if _is_wayland() and shutil.which("wl-paste"):
         try:
             res = subprocess.run(
@@ -88,6 +114,33 @@ def _read_clipboard() -> tuple[str | None, bool]:
 
 def _write_clipboard(text: str) -> bool:
     """Write text to system clipboard without hanging."""
+    if sys.platform == "darwin":
+        if shutil.which("pbcopy"):
+            try:
+                subprocess.run(
+                    ["pbcopy"],
+                    input=text,
+                    text=True,
+                    encoding="utf-8",
+                    check=True,
+                    timeout=0.5,
+                )
+                return True
+            except Exception:
+                pass
+        try:
+            pyperclip.copy(text)
+            return True
+        except Exception:
+            return False
+
+    if os.name == "nt":
+        try:
+            pyperclip.copy(text)
+            return True
+        except Exception:
+            return False
+
     if _is_wayland() and shutil.which("wl-copy"):
         try:
             subprocess.run(["wl-copy", "--", text], check=True, timeout=0.5)
@@ -131,8 +184,41 @@ _last_paste_verified = True
 
 
 def _trigger_paste(is_terminal: bool) -> bool:
-    """Send Ctrl+Shift+V (terminal) or Ctrl+V (GUI) via best available backend."""
+    """
+    Send the OS-native paste shortcut:
+    - macOS: Cmd+V (works in both GUI apps and Terminal/iTerm2)
+    - Windows: Ctrl+V
+    - Linux: Ctrl+Shift+V (terminal) or Ctrl+V (GUI) via ydotool/xdotool/pynput
+    """
     global _last_paste_verified
+    if sys.platform == "darwin":
+        try:
+            from pynput.keyboard import Key
+
+            kb = _get_keyboard()
+            with kb.pressed(Key.cmd):
+                kb.press("v")
+                kb.release("v")
+            _last_paste_verified = True
+            return True
+        except Exception:
+            _last_paste_verified = False
+            return False
+
+    if os.name == "nt":
+        try:
+            from pynput.keyboard import Key
+
+            kb = _get_keyboard()
+            with kb.pressed(Key.ctrl):
+                kb.press("v")
+                kb.release("v")
+            _last_paste_verified = True
+            return True
+        except Exception:
+            _last_paste_verified = False
+            return False
+
     if _is_wayland() and shutil.which("ydotool"):
         # ydotool key codes: 29=LCtrl, 42=LShift, 47=V
         try:
@@ -238,7 +324,12 @@ def inject(text: str, context: AppContext | None = None) -> None:
         if _inject_clipboard(text, is_terminal=ctx.is_terminal):
             return
         if mode == "clipboard":
-            raise RuntimeError("Clipboard injection failed.")
+            hint = (
+                " Grant Accessibility permission in System Settings -> Privacy & Security -> Accessibility."
+                if sys.platform == "darwin"
+                else ""
+            )
+            raise RuntimeError(f"Clipboard injection failed.{hint}")
 
     try:
         _inject_type(text)
@@ -247,4 +338,9 @@ def inject(text: str, context: AppContext | None = None) -> None:
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError("Text injection timed out.") from exc
     except Exception as exc:
-        raise RuntimeError(f"Text injection failed: {exc}") from exc
+        hint = (
+            " (Check System Settings -> Privacy & Security -> Accessibility)"
+            if sys.platform == "darwin"
+            else ""
+        )
+        raise RuntimeError(f"Text injection failed: {exc}{hint}") from exc

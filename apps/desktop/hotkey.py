@@ -23,10 +23,13 @@ _MODIFIER_ALIASES = {
     "alt_l": "alt",
     "alt_r": "alt",
     "alt_gr": "alt",
+    "option": "alt",
+    "opt": "alt",
     "shift": "shift",
     "shift_l": "shift",
     "shift_r": "shift",
     "cmd": "super",
+    "command": "super",
     "super": "super",
     "win": "super",
     "cmd_l": "super",
@@ -186,6 +189,18 @@ class HotkeyController:
             on_release=self._on_release,
         )
         self._listener.start()
+
+        if sys.platform == "darwin":
+            is_trusted = getattr(self._listener, "IS_TRUSTED", True)
+            if is_trusted is False:
+                print(
+                    "[hotkey] WARNING: macOS Input Monitoring / Accessibility permission not granted.\n"
+                    "  Open System Settings -> Privacy & Security -> Input Monitoring & Accessibility,\n"
+                    "  enable the app running Vpad (Terminal, iTerm, VS Code, or Python), then restart Vpad.",
+                    file=sys.stderr,
+                    flush=True,
+                )
+
         print(
             f"[hotkey] Listening for '{config.hotkey}' (mode={config.hotkey_mode}). "
             "Tap to toggle or hold for push-to-talk; Esc cancels.",

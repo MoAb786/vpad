@@ -6,6 +6,8 @@ All other modules import `config` from here. Never read os.environ directly in o
 from __future__ import annotations
 
 import os
+import shutil
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -14,6 +16,49 @@ from dotenv import load_dotenv
 # Load .env from repo root (two levels up from this file)
 _ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(_ROOT / ".env", override=False)
+
+
+def _default_hotkey() -> str:
+    # Control+Space is reserved for Input Source switching on macOS,
+    # and Option+Space inserts a non-breaking space in text fields.
+    if sys.platform == "darwin":
+        return "ctrl+shift+space"
+    return "ctrl+space"
+
+
+def _migrate_if_needed(legacy_path: Path, target_path: Path) -> Path:
+    """Safely copy legacy Linux-style file to OS-native location if target is absent."""
+    try:
+        if target_path != legacy_path and not target_path.exists() and legacy_path.exists():
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(legacy_path, target_path)
+    except Exception:
+        return legacy_path
+    return target_path
+
+
+def _default_config_file(filename: str) -> Path:
+    legacy = (Path.home() / ".config" / "vpad" / filename).resolve()
+    if sys.platform == "darwin":
+        target = (Path.home() / "Library" / "Application Support" / "vpad" / filename).resolve()
+        return _migrate_if_needed(legacy, target)
+    if os.name == "nt":
+        base = Path(os.getenv("APPDATA") or (Path.home() / "AppData" / "Roaming"))
+        target = (base / "Vpad" / filename).resolve()
+        return _migrate_if_needed(legacy, target)
+    return legacy
+
+
+def _default_data_file(filename: str) -> Path:
+    legacy = (Path.home() / ".local" / "share" / "vpad" / filename).resolve()
+    if sys.platform == "darwin":
+        target = (Path.home() / "Library" / "Application Support" / "vpad" / filename).resolve()
+        return _migrate_if_needed(legacy, target)
+    if os.name == "nt":
+        base = Path(os.getenv("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+        target = (base / "Vpad" / filename).resolve()
+        return _migrate_if_needed(legacy, target)
+    return legacy
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -70,8 +115,8 @@ class Config:
     language: str = field(default_factory=lambda: _env_str("VPAD_LANGUAGE", "VOICEFLOW_LANGUAGE", "auto"))
 
     # ── Hotkey & Interaction ────────────────────────────────────────────────
-    # Hotkey (e.g. "ctrl+space", "alt+space", "ctrl+alt+space")
-    hotkey: str = field(default_factory=lambda: _env_str("VPAD_HOTKEY", "VOICEFLOW_HOTKEY", "ctrl+space"))
+    # Hotkey (e.g. "ctrl+space", "ctrl+shift+space", "alt+space")
+    hotkey: str = field(default_factory=lambda: _env_str("VPAD_HOTKEY", "VOICEFLOW_HOTKEY", _default_hotkey()))
     # Hotkey mode:
     #   hybrid — quick tap (< threshold) toggles hands-free; hold >= threshold records while held
     #   toggle — press to start, press again to stop
@@ -105,18 +150,22 @@ class Config:
     ollama_model: str = field(default_factory=lambda: _env_str("VPAD_OLLAMA_MODEL", default="llama3.2:3b"))
 
     # Personal dictionary & snippets JSON path
-    dictionary_path: Path = field(default_factory=lambda: Path(
-        _env_str("VPAD_DICTIONARY_PATH", default="~/.config/vpad/dictionary.json")
-    ).expanduser().resolve())
+    dictionary_path: Path = field(default_factory=lambda: (
+        Path(raw).expanduser().resolve()
+        if (raw := _env_str("VPAD_DICTIONARY_PATH", default=""))
+        else _default_config_file("dictionary.json")
+    ))
 
     # ── Injection ───────────────────────────────────────────────────────────
     # auto (clipboard paste + restore, fallback to typing) | clipboard | type
     inject_mode: str = field(default_factory=lambda: _env_str("VPAD_INJECT_MODE", default="auto").lower())
 
     # ── Storage & Sync ──────────────────────────────────────────────────────
-    db_path: Path = field(default_factory=lambda: Path(
-        _env_str("VPAD_DB_PATH", "VOICEFLOW_DB_PATH", "~/.local/share/vpad/vpad.db")
-    ).expanduser().resolve())
+    db_path: Path = field(default_factory=lambda: (
+        Path(raw).expanduser().resolve()
+        if (raw := _env_str("VPAD_DB_PATH", "VOICEFLOW_DB_PATH", ""))
+        else _default_data_file("vpad.db")
+    ))
     sync_interval: int = field(default_factory=lambda: _env_int("VPAD_SYNC_INTERVAL", 30))
 
     # Primary: Cloudflare Workers KV endpoint (e.g. https://vpad.moab.workers.dev or http://127.0.0.1:8787)

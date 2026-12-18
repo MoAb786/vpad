@@ -1,17 +1,20 @@
 """
-context.py — Detect active window / application context on Linux (X11 / Wayland).
+context.py — Detect active window / application context on Linux, Windows, and macOS.
 
 Used by:
-1. injector.py — Choose Ctrl+Shift+V for terminals vs Ctrl+V for GUI apps.
+1. injector.py — Choose Ctrl+Shift+V (Linux terminals), Ctrl+V (GUI / Windows), or Cmd+V (macOS).
 2. processor.py / transcriber.py — Adapt formatting, casing, and Whisper prompt hints
    to the target application (terminal, code editor, chat, email/docs, browser, general).
 """
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 AppCategory = Literal["terminal", "code", "chat", "email", "notes", "browser", "general"]
@@ -37,6 +40,19 @@ _TERMINAL_IDS = {
     "warp",
     "yakuake",
     "guake",
+    # Windows
+    "windowsterminal",
+    "cmd",
+    "powershell",
+    "pwsh",
+    "mintty",
+    "conemu",
+    "cmder",
+    # macOS
+    "iterm2",
+    "iterm",
+    "com.apple.terminal",
+    "com.googlecode.iterm2",
 }
 
 _CODE_IDS = {
@@ -56,6 +72,11 @@ _CODE_IDS = {
     "neovide",
     "gvim",
     "emacs",
+    # Windows / macOS
+    "devenv",
+    "notepad++",
+    "xcode",
+    "com.apple.dt.xcode",
 }
 
 _CHAT_IDS = {
@@ -68,6 +89,7 @@ _CHAT_IDS = {
     "element",
     "mattermost",
     "zulip",
+    "com.apple.mobilesms",
 }
 
 _EMAIL_IDS = {
@@ -75,6 +97,10 @@ _EMAIL_IDS = {
     "geary",
     "evolution",
     "mailspring",
+    "outlook",
+    "com.apple.mail",
+    "spark",
+    "airmail",
 }
 
 _NOTES_IDS = {
@@ -88,17 +114,33 @@ _NOTES_IDS = {
     "kate",
     "mousepad",
     "xournal",
+    # Windows / macOS
+    "notepad",
+    "onenote",
+    "winword",
+    "textedit",
+    "com.apple.textedit",
+    "com.apple.notes",
+    "bear",
+    "pages",
 }
 
 _BROWSER_IDS = {
     "google-chrome",
+    "google chrome",
     "chromium",
     "firefox",
     "brave",
     "vivaldi",
     "opera",
     "microsoft-edge",
+    "msedge",
     "zen",
+    "chrome",
+    "safari",
+    "com.apple.safari",
+    "arc",
+    "company.thebrowser.browser",
 }
 
 
@@ -155,11 +197,94 @@ def classify_app(wm_class: str, title: str = "") -> AppCategory:
     return "general"
 
 
-def get_active_context() -> AppContext:
+def _get_windows_context() -> AppContext:
+    """Detect foreground window app name and title on Windows via Win32 ctypes."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return AppContext()
+
+        length = user32.GetWindowTextLengthW(hwnd)
+        title = ""
+        if length > 0:
+            buf = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, buf, length + 1)
+            title = buf.value
+
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        app_name = ""
+        if pid.value:
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid.value)
+            if handle:
+                try:
+                    exe_buf = ctypes.create_unicode_buffer(512)
+                    size = wintypes.DWORD(len(exe_buf))
+                    if kernel32.QueryFullProcessImageNameW(handle, 0, exe_buf, ctypes.byref(size)):
+                        app_name = Path(exe_buf.value).stem
+                finally:
+                    kernel32.CloseHandle(handle)
+
+        category = classify_app(app_name, title)
+        return AppContext(app_name=app_name, window_title=title, category=category)
+    except Exception:
+        return AppContext()
+
+
+def _get_macos_context() -> AppContext:
     """
-    Inspect the currently focused window (non-throwing, bounded timeout).
-    Works on X11 via xprop. Returns default AppContext on Wayland or headless.
+    Detect frontmost application on macOS via built-in `lsappinfo`.
+    Does not require Accessibility or Automation privacy prompts.
     """
+    lsappinfo = shutil.which("lsappinfo") or "/usr/bin/lsappinfo"
+    if not os.path.exists(lsappinfo):
+        return AppContext()
+
+    try:
+        front = subprocess.run(
+            [lsappinfo, "front"],
+            capture_output=True,
+            text=True,
+            timeout=0.35,
+        )
+        if front.returncode != 0 or not front.stdout.strip():
+            return AppContext()
+
+        asn = front.stdout.strip()
+        info = subprocess.run(
+            [lsappinfo, "info", "-only", "name", "-only", "bundleID", asn],
+            capture_output=True,
+            text=True,
+            timeout=0.35,
+        )
+        if info.returncode != 0 or not info.stdout:
+            return AppContext()
+
+        app_name = ""
+        bundle_id = ""
+        name_match = re.search(r'"LSDisplayName"="([^"]*)"', info.stdout)
+        if name_match:
+            app_name = name_match.group(1)
+        bundle_match = re.search(r'"CFBundleIdentifier"="([^"]*)"', info.stdout)
+        if bundle_match:
+            bundle_id = bundle_match.group(1)
+
+        identifier = f"{app_name} {bundle_id}".strip()
+        category = classify_app(identifier, "")
+        return AppContext(app_name=app_name or bundle_id, window_title="", category=category)
+    except Exception:
+        return AppContext()
+
+
+def _get_linux_context() -> AppContext:
+    """Inspect focused window on Linux X11 via xprop. Returns default on Wayland/headless."""
     if os.getenv("XDG_SESSION_TYPE", "").lower() == "wayland":
         return AppContext()
     if shutil.which("xprop") is None:
@@ -200,3 +325,15 @@ def get_active_context() -> AppContext:
         return AppContext(app_name=wm_class, window_title=title, category=category)
     except Exception:
         return AppContext()
+
+
+def get_active_context() -> AppContext:
+    """
+    Inspect the currently focused window (non-throwing, bounded timeout).
+    Supports Linux (X11), Windows (Win32), and macOS (lsappinfo).
+    """
+    if os.name == "nt":
+        return _get_windows_context()
+    if sys.platform == "darwin":
+        return _get_macos_context()
+    return _get_linux_context()

@@ -9,7 +9,6 @@ Architecture:
 from __future__ import annotations
 
 import argparse
-import fcntl
 import os
 import queue
 import signal
@@ -17,6 +16,11 @@ import sys
 import threading
 import time
 from pathlib import Path
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 from apps.desktop.config import config
 from apps.desktop.context import AppContext, get_active_context
@@ -116,7 +120,12 @@ class Agent:
         try:
             self._recorder.start()
         except Exception as exc:
-            print(f"❌ Microphone error: {exc}", flush=True)
+            hint = ""
+            if sys.platform == "darwin":
+                hint = " (Check System Settings -> Privacy & Security -> Microphone)"
+            elif os.name == "nt":
+                hint = " (Check Windows Settings -> Privacy & security -> Microphone)"
+            print(f"❌ Microphone error: {exc}{hint}", flush=True)
             self._indicator.show_error("Microphone unavailable")
             self._hotkey.sync_recording_state(False)
             return
@@ -260,26 +269,74 @@ def _acquire_single_instance_lock():
     """Prevent multiple Vpad desktop agents from running simultaneously."""
     lock_path = config.db_path.parent / "vpad.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    fp = open(lock_path, "w")
+    lock_path.touch(exist_ok=True)
+
+    fp = open(lock_path, "r+b")
     try:
-        fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
+        if os.name == "nt":
+            fp.seek(0, os.SEEK_END)
+            if fp.tell() == 0:
+                fp.write(b"\0")
+                fp.flush()
+            fp.seek(0)
+            msvcrt.locking(fp.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            fcntl.flock(fp.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
         fp.close()
         return None
-    fp.write(str(os.getpid()))
+
+    fp.seek(0)
+    fp.write(f"{os.getpid()}\n".encode("ascii"))
+    fp.truncate()
     fp.flush()
     return fp
 
 
+def _release_single_instance_lock(fp) -> None:
+    """Release the single-instance lock file cleanly across platforms."""
+    if fp is None:
+        return
+    try:
+        if os.name == "nt":
+            fp.seek(0)
+            msvcrt.locking(fp.fileno(), msvcrt.LK_UNLCK, 1)
+    except OSError:
+        pass
+    try:
+        fp.close()
+    except OSError:
+        pass
+
+
 def _signal_running_instance() -> bool:
-    """Send SIGUSR1 to an already-running Vpad instance via its PID file."""
+    """Send SIGUSR1 to an already-running Vpad instance via its PID file (Unix only)."""
+    if not hasattr(signal, "SIGUSR1"):
+        return False
     pid_path = config.db_path.parent / "vpad.pid"
     try:
-        pid = int(pid_path.read_text().strip())
+        pid = int(pid_path.read_text(encoding="utf-8").strip())
         os.kill(pid, signal.SIGUSR1)
         return True
     except Exception:
         return False
+
+
+def _print_audio_devices() -> None:
+    """Print available audio input devices for troubleshooting VPAD_AUDIO_DEVICE."""
+    try:
+        import sounddevice as sd
+
+        devices = sd.query_devices()
+        default_in = sd.default.device[0] if sd.default.device else None
+        print("Available audio input devices:")
+        for idx, dev in enumerate(devices):
+            if dev.get("max_input_channels", 0) > 0:
+                marker = " (default)" if idx == default_in else ""
+                print(f"  [{idx}] {dev['name']} (inputs={dev['max_input_channels']}){marker}")
+    except Exception as exc:
+        print(f"❌ Could not query audio devices: {exc}", file=sys.stderr)
+        sys.exit(1)
 
 
 def main() -> None:
@@ -287,9 +344,18 @@ def main() -> None:
     parser.add_argument(
         "--toggle",
         action="store_true",
-        help="On-demand mode: start recording and exit after injection, or toggle an active instance.",
+        help="On-demand mode: start recording and exit after injection, or toggle an active instance (Unix SIGUSR1).",
+    )
+    parser.add_argument(
+        "--list-devices",
+        action="store_true",
+        help="List available microphone input devices and exit.",
     )
     args = parser.parse_args()
+
+    if args.list_devices:
+        _print_audio_devices()
+        return
 
     lock_fp = _acquire_single_instance_lock()
     if lock_fp is None:
@@ -303,21 +369,23 @@ def main() -> None:
         sys.exit(0)
 
     pid_path = config.db_path.parent / "vpad.pid"
-    pid_path.write_text(str(os.getpid()))
+    pid_path.write_text(str(os.getpid()), encoding="utf-8")
 
     agent = Agent(one_shot=args.toggle)
 
     def _sigterm(_signum, _frame):
         agent.stop()
         pid_path.unlink(missing_ok=True)
-        lock_fp.close()
+        _release_single_instance_lock(lock_fp)
         sys.exit(0)
 
     def _sigusr1(_signum, _frame):
         agent.toggle()
 
-    signal.signal(signal.SIGTERM, _sigterm)
-    signal.signal(signal.SIGUSR1, _sigusr1)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _sigterm)
+    if hasattr(signal, "SIGUSR1"):
+        signal.signal(signal.SIGUSR1, _sigusr1)
     agent.start()
 
     try:
@@ -332,7 +400,7 @@ def main() -> None:
     finally:
         agent.stop()
         pid_path.unlink(missing_ok=True)
-        lock_fp.close()
+        _release_single_instance_lock(lock_fp)
 
 
 if __name__ == "__main__":

@@ -29,6 +29,17 @@ class TestContext(unittest.TestCase):
         self.assertEqual(classify_app("google-chrome", "General - Slack"), "chat")
         self.assertEqual(classify_app("google-chrome", "Product Spec - Notion"), "notes")
 
+    def test_classify_windows_and_macos_apps(self):
+        self.assertEqual(classify_app("WindowsTerminal", "PowerShell"), "terminal")
+        self.assertEqual(classify_app("notepad", "notes.txt - Notepad"), "notes")
+        self.assertEqual(classify_app("notepad++", "script.py"), "code")
+        self.assertEqual(classify_app("msedge", "GitHub - MoAb786/vpad"), "code")
+        self.assertEqual(classify_app("Terminal com.apple.terminal", ""), "terminal")
+        self.assertEqual(classify_app("iTerm2 com.googlecode.iterm2", ""), "terminal")
+        self.assertEqual(classify_app("TextEdit com.apple.textedit", ""), "notes")
+        self.assertEqual(classify_app("Safari com.apple.safari", ""), "browser")
+        self.assertEqual(classify_app("Xcode com.apple.dt.xcode", ""), "code")
+
 
 class TestDictionaryAndProcessor(unittest.TestCase):
     def setUp(self) -> None:
@@ -102,6 +113,8 @@ class TestHotkeyStateMachine(unittest.TestCase):
     def test_parse_hotkey(self):
         self.assertEqual(parse_hotkey("<ctrl>+<space>"), {"ctrl", "space"})
         self.assertEqual(parse_hotkey("ctrl+alt+v"), {"ctrl", "alt", "v"})
+        self.assertEqual(parse_hotkey("option+space"), {"alt", "space"})
+        self.assertEqual(parse_hotkey("command+shift+space"), {"super", "shift", "space"})
 
     def test_hybrid_tap_toggles_and_esc_cancels(self):
         sm = HotkeyStateMachine({"ctrl", "space"}, mode="hybrid", hold_threshold_ms=300)
@@ -263,6 +276,91 @@ class TestCloudflareKVSync(unittest.TestCase):
             texts = {r["text"] for r in rows}
             self.assertEqual(texts, {"Hello Cloudflare KV", "From remote KV"})
             db.close()
+
+
+class TestCrossPlatformHelpers(unittest.TestCase):
+    def test_default_hotkey_per_platform(self):
+        from apps.desktop.config import _default_hotkey
+
+        with patch("apps.desktop.config.sys.platform", "darwin"):
+            self.assertEqual(_default_hotkey(), "ctrl+shift+space")
+        with patch("apps.desktop.config.sys.platform", "win32"):
+            self.assertEqual(_default_hotkey(), "ctrl+space")
+        with patch("apps.desktop.config.sys.platform", "linux"):
+            self.assertEqual(_default_hotkey(), "ctrl+space")
+
+    def test_safe_migration_preserves_legacy_and_existing_target(self):
+        from apps.desktop.config import _migrate_if_needed
+
+        with tempfile.TemporaryDirectory() as tmp:
+            legacy = Path(tmp) / "legacy" / "vpad.db"
+            target = Path(tmp) / "target" / "vpad.db"
+            legacy.parent.mkdir(parents=True)
+            legacy.write_text("legacy-data", encoding="utf-8")
+
+            chosen = _migrate_if_needed(legacy, target)
+            self.assertEqual(chosen, target)
+            self.assertEqual(target.read_text(encoding="utf-8"), "legacy-data")
+            self.assertTrue(legacy.exists())
+
+            # Existing target is never overwritten
+            legacy.write_text("newer-legacy", encoding="utf-8")
+            target.write_text("existing-target", encoding="utf-8")
+            _migrate_if_needed(legacy, target)
+            self.assertEqual(target.read_text(encoding="utf-8"), "existing-target")
+
+    def test_single_instance_lock_prevents_duplicate(self):
+        from apps.desktop.main import (
+            _acquire_single_instance_lock,
+            _release_single_instance_lock,
+            _signal_running_instance,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_file = Path(tmp) / "vpad.db"
+            with patch("apps.desktop.main.config.db_path", db_file):
+                fp1 = _acquire_single_instance_lock()
+                self.assertIsNotNone(fp1)
+                fp2 = _acquire_single_instance_lock()
+                self.assertIsNone(fp2)
+                _release_single_instance_lock(fp1)
+
+                # After release, lock can be acquired again
+                fp3 = _acquire_single_instance_lock()
+                self.assertIsNotNone(fp3)
+                _release_single_instance_lock(fp3)
+
+                # Missing SIGUSR1 returns False cleanly (Windows behavior)
+                with patch("apps.desktop.main.hasattr", return_value=False):
+                    self.assertFalse(_signal_running_instance())
+
+    def test_macos_and_windows_paste_modifiers(self):
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+        from apps.desktop.injector import _trigger_paste
+
+        fake_kb = MagicMock()
+        fake_kb.pressed.return_value.__enter__ = lambda s: None
+        fake_kb.pressed.return_value.__exit__ = lambda s, *a: None
+        fake_key = SimpleNamespace(cmd="CMD", ctrl="CTRL", shift="SHIFT")
+
+        with (
+            patch("apps.desktop.injector.sys.platform", "darwin"),
+            patch("apps.desktop.injector._get_keyboard", return_value=fake_kb),
+            patch.dict("sys.modules", {"pynput.keyboard": SimpleNamespace(Key=fake_key)}),
+        ):
+            self.assertTrue(_trigger_paste(is_terminal=True))
+            fake_kb.pressed.assert_called_with("CMD")
+
+        fake_kb.reset_mock()
+        with (
+            patch("apps.desktop.injector.sys.platform", "win32"),
+            patch("apps.desktop.injector.os.name", "nt"),
+            patch("apps.desktop.injector._get_keyboard", return_value=fake_kb),
+            patch.dict("sys.modules", {"pynput.keyboard": SimpleNamespace(Key=fake_key)}),
+        ):
+            self.assertTrue(_trigger_paste(is_terminal=False))
+            fake_kb.pressed.assert_called_with("CTRL")
 
 
 if __name__ == "__main__":

@@ -1,40 +1,29 @@
 # Vpad — Local-First Voice Dictation & Notes
 
-**Vpad** is a cross-platform, local-first voice dictation and notes application. Speak naturally into any app with a global shortcut, watch live transcription stream on an editorial floating HUD, and have text typed into your focused window (terminal, code editor, browser). 
+**Vpad** is a cross-platform, local-first voice dictation and notes application. Speak naturally into any app with a global shortcut, watch live transcription stream on an editorial floating HUD, and have text inserted into your focused window (terminal, code editor, browser, notes).
 
-All transcripts are persisted locally to an offline SQLite outbox, immediately available in an IndexedDB-cached Progressive Web App (PWA), and synchronized in real time to Supabase.
-
-- **Live Web App:** [https://vpad.moab.workers.dev](https://vpad.moab.workers.dev)
-- **Architecture:** Local Python Daemon + Astro PWA + Cloudflare Workers + Supabase PostgreSQL
+All transcripts are persisted locally to an offline SQLite outbox and can optionally sync to the web client ([https://vpad.app](https://vpad.app) / [https://vpad.moab.workers.dev](https://vpad.moab.workers.dev)) via Cloudflare Workers KV or Supabase. **Cloud configuration is completely optional**—Vpad works 100% locally out of the box.
 
 ---
 
 ## Key Features
 
 1. **Local-First & Offline Speech Engine**
-   - Built on `faster-whisper` (`base.en` quantized model).
-   - Multi-threaded CPU decoding (< 0.5s latency). Runs completely offline with zero speech API subscriptions.
+   - Built on `faster-whisper` (`base.en` quantized model by default, downloaded automatically on first launch).
+   - Multi-threaded CPU decoding (`int8`). Runs completely offline with zero speech API subscriptions.
    - Non-blocking audio recorder with real-time partial streaming.
 
 2. **Everywhere Text Injection**
-   - Global shortcut: `Ctrl + Space` toggles recording.
-   - Types directly into the focused application via `xdotool` or clipboard fallback.
-   - Intelligent terminal detection: pastes via `Ctrl + Shift + V` in terminal windows and `Ctrl + V` elsewhere.
+   - **Windows:** `Ctrl + Space` toggles/holds dictation; inserts text via clipboard + `Ctrl + V` (retaining prior clipboard).
+   - **macOS:** `Ctrl + Shift + Space` default (avoids macOS Input Source `Ctrl + Space` and Spotlight `Cmd + Space` conflicts); inserts text via `pbcopy` + `Cmd + V`.
+   - **Linux:** `Ctrl + Space` toggles/holds dictation; pastes via `Ctrl + Shift + V` in terminals and `Ctrl + V` in GUI apps (`xdotool` / `ydotool` / `pynput`).
 
 3. **Floating Editorial HUD Indicator**
-   - Non-focus-stealing floating capsule designed with an editorial aesthetic (`#f6f2e9` canvas, dark ink border, signature coral, yellow, and mint state pills).
-   - Real-time live preview of words as you speak.
+   - Non-focus-stealing floating Tkinter capsule with live 6-bar waveform and active app context pill (`TERMINAL`, `CODE`, `CHAT`, `EMAIL`, `NOTES`, `BROWSER`).
 
 4. **Installable PWA Client**
-   - Built with **Astro 4**, **TypeScript**, and **Tailwind CSS**.
-   - Offline-resilient IndexedDB caching.
-   - Full workspace management: organize dictations and personal notes into projects.
-   - Note creation, inline editing, and deletion with custom backdrop-blur modal dialogs.
-   - Deployed on **Cloudflare Workers Static Assets**.
-
-5. **Cloud Synchronization & Row-Level Security**
-   - Real-time Supabase PostgreSQL synchronization.
-   - Dual-mode permissions: works seamlessly for guests (local desktop sync) and authenticated cloud accounts.
+   - Built with **Astro 4**, **TypeScript**, and **Tailwind CSS** (`apps/web/`).
+   - Offline-resilient IndexedDB caching with tasks, notes, projects, snippets/dictionary, AI modes, and audio file transcription.
 
 ---
 
@@ -44,135 +33,237 @@ All transcripts are persisted locally to an offline SQLite outbox, immediately a
 vpad/
 ├── apps/
 │   ├── desktop/              # Python voice agent & HUD
-│   │   ├── main.py           # Core agent loop & real-time streaming thread
+│   │   ├── main.py           # Core agent loop, single-instance lock, CLI
 │   │   ├── hotkey.py         # Global shortcut listener (pynput)
-│   │   ├── recorder.py       # Non-blocking audio capture & buffer peek
-│   │   ├── transcriber.py    # Multi-core Faster-Whisper pipeline
+│   │   ├── recorder.py       # Non-blocking audio capture (sounddevice)
+│   │   ├── transcriber.py    # Multi-core faster-whisper pipeline
 │   │   ├── indicator.py      # Editorial HUD window (Tkinter)
-│   │   ├── injector.py       # Keystroke & clipboard injector (xdotool)
-│   │   ├── database.py       # Local SQLite durable outbox (~/.local/share/vpad)
-│   │   ├── sync.py           # Supabase background sync worker
-│   │   └── config.py         # Environment & device configuration
+│   │   ├── injector.py       # OS-native clipboard & keystroke injector
+│   │   ├── context.py        # Active window detection (Win32 / lsappinfo / X11)
+│   │   ├── database.py       # Local SQLite durable outbox
+│   │   ├── sync.py           # Optional Cloudflare KV / Supabase background sync
+│   │   └── config.py         # Environment & OS-native path configuration
 │   └── web/                  # Astro PWA web client
-│       ├── src/
-│       │   ├── pages/        # Dashboard, Notes, Workspaces, Archive, Auth, Settings
-│       │   ├── layouts/      # Base HTML shell with PWA service worker
-│       │   └── lib/          # Supabase client & IndexedDB cache wrapper
-│       ├── dist/             # Static export artifacts
-│       ├── wrangler.jsonc    # Cloudflare Workers configuration
-│       └── package.json
-├── supabase/
-│   └── migrations/           # PostgreSQL schemas & RLS policies (001, 002, 003)
-├── vpad.service              # systemd user service unit for background auto-start
-├── vpad.desktop              # Linux desktop application entry
-├── pyproject.toml            # Python packaging metadata
-└── README.md
+├── tests/                    # Automated desktop unit tests
+├── install_windows.bat       # Windows 10/11 installer & startup shortcut setup
+├── uninstall_windows.bat     # Windows startup & .venv uninstaller
+├── install_macos.sh          # macOS (Apple Silicon & Intel) installer
+├── run_vpad.sh               # macOS / Linux .venv launcher
+├── uninstall_macos.sh        # macOS LaunchAgent & .venv uninstaller
+├── setup.sh                  # Linux GNOME on-demand toggle setup
+├── pyproject.toml            # Python packaging metadata (Python 3.10–3.13)
+└── .env.example              # Optional environment & cloud sync configuration
 ```
 
 ---
 
-## Quick Start
+## Desktop Installation & Setup
 
-### 1. Web Application (PWA)
+Choose your operating system below. **Cloud sync is optional**; you do not need any API keys or cloud accounts to dictate locally.
 
-The web client is hosted at [https://vpad.moab.workers.dev](https://vpad.moab.workers.dev).
+---
 
-To develop or deploy locally:
+### Windows (10 / 11)
 
-```bash
-cd apps/web
+**Requirements:**
+- **Python 3.10 – 3.13** (Python 3.13 confirmed working). Download from [python.org/downloads/windows](https://www.python.org/downloads/windows/) and check **"Add python.exe to PATH"** during setup.
+- **Git for Windows** from [git-scm.com/download/win](https://git-scm.com/download/win).
 
-# Install dependencies
-npm install
+#### 1. Install Vpad
 
-# Start local development server
-npm run dev
+Open **Command Prompt** or **PowerShell** and run:
 
-# Build and deploy to Cloudflare Workers
-npm run deploy
+```bat
+git clone https://github.com/MoAb786/vpad.git
+cd vpad
+install_windows.bat
 ```
 
-### 2. Desktop Voice Agent
+The installer automatically:
+- Creates a project-local `.venv`
+- Upgrades `pip`, `setuptools`, and `wheel`
+- Installs Vpad and all dependencies (`sounddevice` bundles PortAudio)
+- Runs `python -m compileall apps`, verifies `vpad --help`, and checks imports
+- Copies `.env.example` to `.env` if you don't have one yet
+- Optionally creates a Windows Startup shortcut (with your consent)
 
-#### Prerequisites (Linux)
+#### 2. First Launch & Usage
+
+```bat
+.venv\Scripts\python.exe -m apps.desktop.main
+```
+
+Or launch silently in the background (without a terminal window):
+
+```bat
+start "" ".venv\Scripts\pythonw.exe" -m apps.desktop.main
+```
+
+- On first launch, Whisper downloads the `base.en` model (~145 MB). *(Note: any `hf_xet` warning during download is non-fatal; standard HTTP download proceeds automatically.)*
+- Press **`Ctrl + Space`** anywhere (Notepad, browser, VS Code, Terminal) to start/stop dictation. Hold for push-to-talk, tap to toggle, or press **`Esc`** to cancel.
+
+#### 3. Windows Automatic Startup & Disabling It
+
+If you skipped startup during installation, you can re-run `install_windows.bat` or create a shortcut in `Win + R` → `shell:startup`:
+- **Target:** `<your-vpad-path>\.venv\Scripts\pythonw.exe`
+- **Arguments:** `-m apps.desktop.main`
+- **Start in:** `<your-vpad-path>`
+
+To disable automatic startup, run `uninstall_windows.bat` or delete `Vpad.lnk` from `shell:startup`.
+
+#### 4. Windows Permissions, Updating & Uninstalling
+
+- **Microphone permissions:** `Settings → Privacy & security → Microphone` → enable **"Microphone access"** and **"Let desktop apps access your microphone"**.
+- **List microphones:** `.venv\Scripts\vpad.exe --list-devices`
+- **Update Vpad:**
+  ```bat
+  cd vpad
+  git pull
+  .venv\Scripts\python.exe -m pip install -e .
+  ```
+- **Uninstall Vpad:** Run `uninstall_windows.bat` (removes the Startup shortcut and optionally `.venv`, while preserving `.env` and `%LOCALAPPDATA%\Vpad`).
+- **Known Windows limitation:** `vpad --toggle` cannot signal an already-running background instance via `SIGUSR1` (Unix-only). Use `Ctrl + Space` to toggle the running agent.
+
+---
+
+### macOS (Apple Silicon & Intel)
+
+**Compatibility & Requirements:**
+- **Architectures:** Apple Silicon (`arm64`) and Intel (`x86_64`).
+- **Python 3.10 – 3.13** (recommended: the official `universal2` installer from [python.org/downloads/macos](https://www.python.org/downloads/macos/), which includes Tcl/Tk for the floating HUD).
+- **Git:** `xcode-select --install` if not already installed.
+- *Note:* You do **not** need `brew install portaudio` — `sounddevice` wheels bundle PortAudio on macOS.
+
+#### 1. Install Vpad
+
+```bash
+git clone https://github.com/MoAb786/vpad.git
+cd vpad
+chmod +x install_macos.sh
+./install_macos.sh
+```
+
+The installer checks your Mac architecture (`arm64`/`x86_64`), Python version, and Tkinter availability, creates `.venv`, installs dependencies, verifies imports and `vpad --help`, and optionally sets up a per-user `LaunchAgent` (`~/Library/LaunchAgents/com.vpad.agent.plist`).
+
+#### 2. Grant Required macOS Permissions
+
+Before dictating, open **System Settings → Privacy & Security** and enable the host app running Vpad (e.g., **Terminal**, **iTerm**, or **VS Code**):
+1. **Microphone** — required to capture audio.
+2. **Input Monitoring** — required for global hotkey detection (`pynput`).
+3. **Accessibility** — required to send `Cmd + V` text insertion into other apps.
+
+> **Important:** After granting permissions, **quit and restart** Terminal/Vpad for macOS to apply them. Never run Vpad with `sudo` as a permission workaround.
+
+#### 3. Launch Vpad
+
+```bash
+./run_vpad.sh
+```
+
+- **Default macOS hotkey:** **`Ctrl + Shift + Space`** (chosen to avoid macOS Input Source switching on `Ctrl + Space`, Spotlight on `Cmd + Space`, and non-breaking spaces from `Option + Space`).
+- **Customize hotkey:** Edit `VPAD_HOTKEY` in `.env` (e.g., `VPAD_HOTKEY=ctrl+alt+space` or `VPAD_HOTKEY=f8`).
+- **List microphones:** `./.venv/bin/vpad --list-devices`
+- **Check Python architecture:** `./.venv/bin/python -c "import platform; print(platform.machine())"`
+- **Tkinter missing (Homebrew Python):** If the HUD says Tkinter is disabled, install `brew install python-tk@3.13` (matching your Python `3.X` version) or use the Python.org `universal2` installer.
+
+#### 4. macOS Updating, LaunchAgent & Uninstalling
+
+- **Update Vpad:**
+  ```bash
+  cd vpad
+  git pull
+  ./.venv/bin/python -m pip install -e .
+  ```
+- **Disable LaunchAgent / Uninstall:**
+  ```bash
+  ./uninstall_macos.sh
+  ```
+  *(Unloads `~/Library/LaunchAgents/com.vpad.agent.plist` and optionally removes `.venv`, preserving `.env` and `~/Library/Application Support/vpad`.)*
+
+---
+
+### Linux (X11 / Wayland)
+
+#### 1. Prerequisites
+
 ```bash
 sudo apt install python3-tk xdotool portaudio19-dev libasound2-dev
 ```
 
-#### Running the Agent
+*(On Wayland, optional tools `wl-clipboard`, `wtype`, or `ydotool` are also supported.)*
+
+#### 2. Install & Run
 
 ```bash
-# Run desktop agent
-python3 -m apps.desktop.main
+git clone https://github.com/MoAb786/vpad.git
+cd vpad
+python3 -m venv .venv
+.venv/bin/pip install --upgrade pip setuptools wheel
+.venv/bin/pip install -e .
+./run_vpad.sh
 ```
 
-Press **`Ctrl + Space`** anywhere. Speak, and press **`Ctrl + Space`** again to inject text into your active app.
+Press **`Ctrl + Space`** anywhere to dictate (`Esc` cancels).
+
+#### 3. Background Service / On-Demand Toggle (Linux)
+
+- **GNOME On-Demand Toggle (zero idle RAM/CPU, Wayland & X11):**
+  ```bash
+  ./setup.sh
+  ```
+- **systemd User Service (always-on):**
+  ```bash
+  mkdir -p ~/.config/systemd/user
+  cp vpad.service ~/.config/systemd/user/
+  systemctl --user daemon-reload
+  systemctl --user enable --now vpad.service
+  ```
 
 ---
 
-## Running in Background Without Terminal (Linux)
+## Optional Cloud Sync & Configuration (`.env`)
 
-You do not need to open a terminal to use Vpad. You can install it as a background user service:
+Vpad stores all dictations locally in SQLite by default:
+- **Linux:** `~/.local/share/vpad/vpad.db`
+- **macOS:** `~/Library/Application Support/vpad/vpad.db`
+- **Windows:** `%LOCALAPPDATA%\Vpad\vpad.db`
 
-### Option A: systemd User Service (Auto-Start on Boot)
-
-1. Copy the service unit to your user systemd directory:
-   ```bash
-   mkdir -p ~/.config/systemd/user
-   cp vpad.service ~/.config/systemd/user/
-   ```
-
-2. Enable and start the service:
-   ```bash
-   systemctl --user daemon-reload
-   systemctl --user enable --now vpad.service
-   ```
-
-3. Check service status:
-   ```bash
-   systemctl --user status vpad.service
-   ```
-
-### Option B: Desktop Launcher Menu
-
-1. Copy the desktop entry to your applications folder:
-   ```bash
-   cp vpad.desktop ~/.local/share/applications/
-   ```
-
-2. Search for **Vpad Voice Dictation** in your application launcher (GNOME, KDE, or rofi) and launch it.
-
----
-
-## Configuration (`.env`)
-
-Create a `.env` file in the project root:
+To enable optional cloud sync with the Vpad web app, copy `.env.example` to `.env` and configure:
 
 ```env
-# Supabase Cloud Sync
-PUBLIC_SUPABASE_URL="https://your-project.supabase.co"
-PUBLIC_SUPABASE_ANON_KEY="your-anon-key"
-SUPABASE_URL="https://your-project.supabase.co"
-SUPABASE_ANON_KEY="your-anon-key"
+# Optional Cloudflare Workers KV Sync
+VPAD_CLOUD_URL=https://vpad.moab.workers.dev
+VPAD_SYNC_TOKEN=your-sync-token
 
-# Desktop Agent Settings
-VPAD_HOTKEY="<ctrl>+<space>"
-VPAD_MODEL_SIZE="base.en"
-VPAD_DEVICE="cpu"
-VPAD_COMPUTE_TYPE="int8"
-VPAD_LANGUAGE="en"
+# Speech-to-Text & Hotkey Overrides
+VPAD_MODEL=base.en
+VPAD_HOTKEY_MODE=hybrid
+# VPAD_HOTKEY=ctrl+space
+# VPAD_AUDIO_DEVICE=
 ```
 
 ---
 
-## Database Migrations (Supabase)
+## Web Application (`apps/web`)
 
-The database schema is located in `supabase/migrations/`:
-- `001_initial_schema.sql`: Base tables (`profiles`, `devices`, `projects`, `notes`, `transcriptions`).
-- `002_allow_unauthenticated_transcriptions.sql`: Anonymous / guest desktop sync RLS policies.
-- `003_fix_projects_notes_rls.sql`: Nullable `user_id` and open policies for workspace notes and projects.
+```bash
+cd apps/web
+npm install
+npm run dev      # Local Astro dev server
+npm run build    # Production static build
+```
 
-Apply these directly in the Supabase SQL Editor or via the Supabase CLI (`supabase db push`).
+---
+
+## Troubleshooting
+
+| Issue | Fix |
+| :--- | :--- |
+| `setuptools.backends.legacy:build` error | Pull the latest `main` (`pyproject.toml` now uses `setuptools.build_meta`). |
+| No microphone detected / audio error | Run `vpad --list-devices`, set `VPAD_AUDIO_DEVICE=<index>` in `.env`, and check OS Microphone privacy settings. |
+| Hotkey does nothing on macOS | Grant **Input Monitoring** and **Accessibility** to Terminal/VS Code in System Settings, then restart Vpad. |
+| Text not pasting on macOS | Grant **Accessibility** permission; Vpad uses `Cmd + V` via `pynput`. |
+| `hf_xet` warning on first launch | Harmless warning from Hugging Face Hub; standard HTTP model download works normally. |
 
 ---
 

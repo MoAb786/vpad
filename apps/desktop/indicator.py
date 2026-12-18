@@ -10,12 +10,26 @@ Features:
 """
 from __future__ import annotations
 
+import os
 import queue
+import sys
 import threading
-import tkinter as tk
 from collections.abc import Callable
 
+try:
+    import tkinter as tk
+except ImportError:
+    tk = None  # type: ignore[assignment]
+
 from apps.desktop.config import config
+
+
+def _ui_fonts() -> tuple[str, str]:
+    if os.name == "nt":
+        return "Segoe UI", "Consolas"
+    if sys.platform == "darwin":
+        return "Helvetica Neue", "Menlo"
+    return "DejaVu Sans", "DejaVu Sans Mono"
 
 
 def _format_hotkey_label(hotkey: str) -> str:
@@ -52,15 +66,35 @@ class IndicatorHUD:
         self._cmd_queue.put(("state", "idle", ""))
 
     def _run_ui(self) -> None:
+        if tk is None:
+            print(
+                "[indicator] Tkinter is not installed; floating HUD disabled (dictation still works).",
+                flush=True,
+            )
+            return
+
         try:
             self._root = tk.Tk()
         except Exception as exc:
             print(f"[indicator] GUI display not available: {exc}", flush=True)
             return
 
+        sans_font, mono_font = _ui_fonts()
+
         self._root.title("Vpad Dictation Indicator")
         self._root.overrideredirect(True)
         self._root.attributes("-topmost", True)
+        if sys.platform == "darwin":
+            try:
+                self._root.tk.call(
+                    "::tk::unsupported::MacWindowStyle",
+                    "style",
+                    self._root._w,
+                    "floating",
+                    "noActivates",
+                )
+            except Exception:
+                pass
         self._root.config(bg="#f6f2e9")
 
         self._frame = tk.Frame(
@@ -77,7 +111,7 @@ class IndicatorHUD:
         self._dot_label = tk.Label(
             self._frame,
             text="●",
-            font=("DejaVu Sans", 13, "bold"),
+            font=(sans_font, 13, "bold"),
             fg="#e24329",
             bg="#f5e9d4",
         )
@@ -105,7 +139,7 @@ class IndicatorHUD:
         self._text_label = tk.Label(
             self._frame,
             text=f"Listening… ({self._hotkey_label})",
-            font=("DejaVu Sans", 10, "bold"),
+            font=(sans_font, 10, "bold"),
             fg="#181d26",
             bg="#f5e9d4",
         )
@@ -115,7 +149,7 @@ class IndicatorHUD:
         self._badge_label = tk.Label(
             self._frame,
             text="",
-            font=("DejaVu Sans Mono", 8, "bold"),
+            font=(mono_font, 8, "bold"),
             fg="#181d26",
             bg="#f4d35e",
             padx=6,
