@@ -13,9 +13,32 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Load .env from repo root (two levels up from this file)
+# Load .env from repo root when running from source, or OS-native config dir when frozen
 _ROOT = Path(__file__).resolve().parents[2]
-load_dotenv(_ROOT / ".env", override=False)
+
+
+def is_frozen() -> bool:
+    return bool(getattr(sys, "frozen", False))
+
+
+def _default_config_file_early(filename: str) -> Path:
+    legacy = (Path.home() / ".config" / "vpad" / filename).resolve()
+    if sys.platform == "darwin":
+        return (Path.home() / "Library" / "Application Support" / "vpad" / filename).resolve()
+    if os.name == "nt":
+        base = Path(os.getenv("APPDATA") or (Path.home() / "AppData" / "Roaming"))
+        return (base / "Vpad" / filename).resolve()
+    return legacy
+
+
+def get_env_file_path() -> Path:
+    repo_env = _ROOT / ".env"
+    if not is_frozen() and (_ROOT / "apps").is_dir():
+        return repo_env
+    return _default_config_file_early(".env")
+
+
+load_dotenv(get_env_file_path(), override=False)
 
 
 def _default_hotkey() -> str:

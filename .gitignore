@@ -52,6 +52,17 @@ dist/
 htmlcov/
 .pytest_cache/
 
+# ── Packaging & Releases ────────────────────────────────────
+packaging/build/
+packaging/dist/
+*.deb
+*.exe
+*.dmg
+*.tar.gz
+*.zip
+vpad.lock
+vpad.pid
+
 # ── OS & IDE Artifacts ──────────────────────────────────────
 .DS_Store
 .DS_Store?

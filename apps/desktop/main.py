@@ -22,7 +22,7 @@ if os.name == "nt":
 else:
     import fcntl
 
-from apps.desktop.config import config
+from apps.desktop.config import config, get_env_file_path, is_frozen
 from apps.desktop.context import AppContext, get_active_context
 from apps.desktop.database import Database
 from apps.desktop.dictionary import PersonalDictionary
@@ -372,11 +372,23 @@ def main() -> None:
         action="store_true",
         help="List available microphone input devices and exit.",
     )
+    parser.add_argument(
+        "--settings",
+        action="store_true",
+        help="Open the Vpad Setup & Settings window before starting.",
+    )
     args = parser.parse_args()
 
     if args.list_devices:
         _print_audio_devices()
         return
+
+    env_path = get_env_file_path()
+    if args.settings or (is_frozen() and not env_path.exists()):
+        from apps.desktop.settings_ui import show_settings_dialog
+
+        if not show_settings_dialog(first_run=not env_path.exists()):
+            return
 
     lock_fp = _acquire_single_instance_lock()
     if lock_fp is None:

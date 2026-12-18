@@ -59,6 +59,19 @@ vpad/
 
 ## Desktop Installation & Setup
 
+### Option 1: Standalone App (No Terminal / Python Required)
+
+Download the pre-built binary for your OS from [**GitHub Releases**](https://github.com/MoAb786/vpad/releases/latest):
+- **Windows:** `Vpad-Setup-x64.exe` (one-click installer with optional Windows Startup & built-in GUI Settings) or `Vpad-Windows-x64.zip`
+- **Linux:** `vpad_0.1.0_amd64.deb` (Ubuntu/Debian) or `vpad-linux-amd64.tar.gz`
+- **macOS:** `Vpad-macOS-arm64.tar.gz` (`Vpad.app`)
+
+On first launch, the standalone app opens a **Setup & Settings GUI** where you can choose your Whisper model (`base` / `small` for 99+ languages, `base.en` for English), review **`Ctrl + Space`** & **`F9` (Prompt Mode)**, and optionally attach a KV Sync Key.
+
+---
+
+### Option 2: Install from Source (1-Command Installers)
+
 Choose your operating system below. **Cloud sync is optional**; you do not need any API keys or cloud accounts to dictate locally.
 
 ---

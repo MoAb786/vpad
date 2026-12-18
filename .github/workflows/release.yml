@@ -1,0 +1,95 @@
+name: Build Standalone Releases
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies & PyInstaller
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install -e . pyinstaller
+      - name: Build Windows binary
+        run: pyinstaller --noconfirm packaging/vpad.spec
+      - name: Create portable ZIP
+        shell: pwsh
+        run: Compress-Archive -Path dist\vpad\* -DestinationPath dist\Vpad-Windows-x64.zip
+      - name: Build Inno Setup installer (.exe)
+        run: iscc packaging\windows\vpad.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: |
+            dist/Vpad-Setup-x64.exe
+            dist/Vpad-Windows-x64.zip
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Linux system & Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk libportaudio2 dpkg-dev
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install -e . pyinstaller
+      - name: Build Linux binary, .deb & .tar.gz
+        run: |
+          pyinstaller --noconfirm packaging/vpad.spec
+          chmod +x packaging/linux/build_deb.sh
+          ./packaging/linux/build_deb.sh 0.1.0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: |
+            dist/*.deb
+            dist/*.tar.gz
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies & PyInstaller
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install -e . pyinstaller
+      - name: Build macOS .app & .tar.gz
+        run: |
+          pyinstaller --noconfirm packaging/vpad.spec
+          tar -C dist -czf dist/Vpad-macOS-arm64.tar.gz Vpad.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-release
+          path: dist/Vpad-macOS-arm64.tar.gz
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-linux, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true

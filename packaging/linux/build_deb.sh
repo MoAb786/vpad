@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+DIST_DIR="$ROOT/dist/vpad"
+VERSION="${1:-0.1.0}"
+ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
+STAGE="$ROOT/dist/deb_stage"
+
+if [[ ! -d "$DIST_DIR" ]]; then
+  echo "[ERROR] Missing $DIST_DIR. Run: pyinstaller --noconfirm packaging/vpad.spec" >&2
+  exit 1
+fi
+
+rm -rf "$STAGE"
+mkdir -p "$STAGE/DEBIAN" "$STAGE/opt/vpad" "$STAGE/usr/local/bin" "$STAGE/usr/share/applications"
+
+cp -a "$DIST_DIR/." "$STAGE/opt/vpad/"
+
+cat <<'EOF' > "$STAGE/usr/local/bin/vpad"
+#!/usr/bin/env bash
+exec /opt/vpad/vpad "$@"
+EOF
+chmod 755 "$STAGE/usr/local/bin/vpad"
+
+cat <<'EOF' > "$STAGE/usr/share/applications/vpad.desktop"
+[Desktop Entry]
+Type=Application
+Name=Vpad Voice Dictation
+GenericName=Voice Dictation & Prompt Mode
+Comment=Local Whisper dictation (Ctrl+Space) and Prompt Mode (F9)
+Exec=/opt/vpad/vpad
+Icon=audio-input-microphone
+Terminal=false
+Categories=Utility;Audio;Office;
+EOF
+
+cat <<EOF > "$STAGE/DEBIAN/control"
+Package: vpad
+Version: ${VERSION}
+Section: utils
+Priority: optional
+Architecture: ${ARCH}
+Maintainer: Vpad Contributors <https://github.com/MoAb786/vpad>
+Depends: libportaudio2, python3-tk
+Description: Local-first Whisper voice dictation & Prompt Mode agent
+ Offline speech-to-text dictation (Ctrl+Space) and Prompt Mode (F9)
+ using faster-whisper with optional KV cloud sync.
+EOF
+
+dpkg-deb --build "$STAGE" "$ROOT/dist/vpad_${VERSION}_${ARCH}.deb"
+tar -C "$ROOT/dist" -czf "$ROOT/dist/vpad-linux-${ARCH}.tar.gz" vpad
+
+echo "[OK] Built:"
+echo "  $ROOT/dist/vpad_${VERSION}_${ARCH}.deb"
+echo "  $ROOT/dist/vpad-linux-${ARCH}.tar.gz"
