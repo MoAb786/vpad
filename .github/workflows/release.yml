@@ -27,7 +27,10 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path dist\vpad\* -DestinationPath dist\Vpad-Windows-x64.zip
       - name: Build Inno Setup installer (.exe)
-        run: iscc packaging\windows\vpad.iss
+        shell: pwsh
+        run: |
+          $ver = if ($env:GITHUB_REF_NAME -like 'v*') { $env:GITHUB_REF_NAME.Substring(1) } else { '0.1.0' }
+          iscc "/DMyAppVersion=$ver" packaging\windows\vpad.iss
       - uses: actions/upload-artifact@v4
         with:
           name: windows-release
@@ -50,9 +53,11 @@ jobs:
           python -m pip install -e . pyinstaller
       - name: Build Linux binary, .deb & .tar.gz
         run: |
+          VER="${GITHUB_REF_NAME#v}"
+          [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] || VER="0.1.0"
           pyinstaller --noconfirm packaging/vpad.spec
           chmod +x packaging/linux/build_deb.sh
-          ./packaging/linux/build_deb.sh 0.1.0
+          ./packaging/linux/build_deb.sh "$VER"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-release

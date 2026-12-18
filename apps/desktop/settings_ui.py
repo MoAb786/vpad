@@ -142,6 +142,33 @@ def show_settings_dialog(first_run: bool = False) -> bool:
 
     btn_row = tk.Frame(frame, bg="#FBF7EE")
     btn_row.pack(fill="x", pady=(8, 0))
+
+    update_lbl = tk.Label(frame, text="", font=("TkDefaultFont", 8), bg="#FBF7EE", fg="#1C1B19")
+    update_lbl.pack(anchor="w", pady=(6, 0))
+
+    def on_check_update():
+        from apps.desktop.updater import check_for_update, open_update_page
+
+        update_lbl.config(text="Checking GitHub Releases...")
+        root.update_idletasks()
+        res = check_for_update()
+        if res["available"]:
+            update_lbl.config(text=f"Update available: v{res['latest']} (opening browser...)")
+            open_update_page(str(res["url"]))
+        else:
+            update_lbl.config(text=f"You are on the latest version (v{res['current']}).")
+
+    tk.Button(
+        btn_row,
+        text="Check for Updates",
+        command=on_check_update,
+        bg="#FFFDF9",
+        fg="#1C1B19",
+        font=("TkDefaultFont", 9, "bold"),
+        padx=10,
+        pady=6,
+    ).pack(side="left")
+
     tk.Button(
         btn_row,
         text="Save & Start Vpad",

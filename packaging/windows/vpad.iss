@@ -1,6 +1,8 @@
 ; Inno Setup Script for Vpad Standalone Windows Installer
 #define MyAppName "Vpad"
-#define MyAppVersion "0.1.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "0.1.0"
+#endif
 #define MyAppPublisher "Vpad Open Source"
 #define MyAppURL "https://github.com/MoAb786/vpad"
 #define MyAppExeName "vpad.exe"
