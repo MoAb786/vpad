@@ -36,8 +36,9 @@ from apps.desktop.transcriber import Transcriber
 
 
 class Agent:
-    def __init__(self, one_shot: bool = False) -> None:
+    def __init__(self, one_shot: bool = False, initial_prompt_mode: bool = False) -> None:
         self._one_shot = one_shot
+        self._initial_prompt_mode = initial_prompt_mode
         self._recording = False
         self._prompt_mode = False
         self._active_context = AppContext()
@@ -246,16 +247,19 @@ class Agent:
         self._sync.sync_now()
         self._finish_one_shot(1.3)
 
-    def toggle(self) -> None:
+    def toggle(self, prompt_mode: bool = False) -> None:
         """Toggle recording on/off (used by OS-level shortcut signals)."""
-        self._event_queue.put("stop" if self._recording else "start")
+        if self._recording:
+            self._event_queue.put("stop")
+        else:
+            self._event_queue.put("start_prompt" if prompt_mode else "start")
 
     def start(self) -> None:
         print("🚀 Vpad starting…", flush=True)
         self._sync.start()
         if self._one_shot:
             self._worker_thread.start()
-            self._event_queue.put("start")
+            self._event_queue.put("start_prompt" if self._initial_prompt_mode else "start")
             return
         self._transcriber.wait_until_ready()
         self._worker_thread.start()
@@ -320,14 +324,15 @@ def _release_single_instance_lock(fp) -> None:
         pass
 
 
-def _signal_running_instance() -> bool:
-    """Send SIGUSR1 to an already-running Vpad instance via its PID file (Unix only)."""
-    if not hasattr(signal, "SIGUSR1"):
+def _signal_running_instance(prompt_mode: bool = False) -> bool:
+    """Send SIGUSR1 (or SIGUSR2 for Prompt Mode) to an already-running Vpad instance via its PID file (Unix only)."""
+    sig = getattr(signal, "SIGUSR2" if prompt_mode else "SIGUSR1", None)
+    if sig is None:
         return False
     pid_path = config.db_path.parent / "vpad.pid"
     try:
         pid = int(pid_path.read_text(encoding="utf-8").strip())
-        os.kill(pid, signal.SIGUSR1)
+        os.kill(pid, sig)
         return True
     except Exception:
         return False
@@ -358,6 +363,11 @@ def main() -> None:
         help="On-demand mode: start recording and exit after injection, or toggle an active instance (Unix SIGUSR1).",
     )
     parser.add_argument(
+        "--prompt",
+        action="store_true",
+        help="Use Prompt Mode (convert spoken request into a structured AI prompt).",
+    )
+    parser.add_argument(
         "--list-devices",
         action="store_true",
         help="List available microphone input devices and exit.",
@@ -370,7 +380,7 @@ def main() -> None:
 
     lock_fp = _acquire_single_instance_lock()
     if lock_fp is None:
-        if args.toggle and _signal_running_instance():
+        if args.toggle and _signal_running_instance(prompt_mode=args.prompt):
             sys.exit(0)
         print(
             "⚠️  Another Vpad desktop agent is already running. Exiting duplicate instance.",
@@ -380,23 +390,34 @@ def main() -> None:
         sys.exit(0)
 
     pid_path = config.db_path.parent / "vpad.pid"
-    pid_path.write_text(str(os.getpid()), encoding="utf-8")
-
-    agent = Agent(one_shot=args.toggle)
+    agent: Agent | None = None
 
     def _sigterm(_signum, _frame):
-        agent.stop()
+        if agent is not None:
+            agent.stop()
         pid_path.unlink(missing_ok=True)
         _release_single_instance_lock(lock_fp)
         sys.exit(0)
 
     def _sigusr1(_signum, _frame):
-        agent.toggle()
+        if agent is not None:
+            agent.toggle(prompt_mode=False)
 
+    def _sigusr2(_signum, _frame):
+        if agent is not None:
+            agent.toggle(prompt_mode=True)
+
+    # Register signal handlers BEFORE writing vpad.pid or loading Whisper so an early
+    # GNOME/on-demand toggle never kills the process with default SIGUSR1/SIGUSR2 action.
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, _sigterm)
     if hasattr(signal, "SIGUSR1"):
         signal.signal(signal.SIGUSR1, _sigusr1)
+    if hasattr(signal, "SIGUSR2"):
+        signal.signal(signal.SIGUSR2, _sigusr2)
+
+    pid_path.write_text(str(os.getpid()), encoding="utf-8")
+    agent = Agent(one_shot=args.toggle, initial_prompt_mode=args.prompt)
     agent.start()
 
     try:

@@ -35,7 +35,7 @@ cat <<EOF > "$TOGGLE_CMD"
 #!/usr/bin/env bash
 mkdir -p "\$HOME/.local/share/vpad"
 cd "$PROJECT_DIR"
-exec "$PY_EXEC" -m apps.desktop.main --toggle >> "\$HOME/.local/share/vpad/vpad.log" 2>&1
+exec "$PY_EXEC" -m apps.desktop.main --toggle "\$@" >> "\$HOME/.local/share/vpad/vpad.log" 2>&1
 EOF
 chmod +x "$TOGGLE_CMD"
 
@@ -74,6 +74,17 @@ if command -v gsettings >/dev/null 2>&1; then
   gsettings set "$KEY_SCHEMA" name "Vpad Voice Dictation"
   gsettings set "$KEY_SCHEMA" command "$TOGGLE_CMD"
   gsettings set "$KEY_SCHEMA" binding "<Control>space"
+
+  PROMPT_KEY_PATH="/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/vpad-prompt/"
+  PROMPT_KEY_SCHEMA="org.gnome.settings-daemon.plugins.media-keys.custom-keybinding:$PROMPT_KEY_PATH"
+  EXISTING="$(gsettings get "$SCHEMA" custom-keybindings)"
+  if [[ "$EXISTING" != *"$PROMPT_KEY_PATH"* ]]; then
+    UPDATED="${EXISTING%]}, '$PROMPT_KEY_PATH']"
+    gsettings set "$SCHEMA" custom-keybindings "$UPDATED"
+  fi
+  gsettings set "$PROMPT_KEY_SCHEMA" name "Vpad Prompt Mode"
+  gsettings set "$PROMPT_KEY_SCHEMA" command "$TOGGLE_CMD --prompt"
+  gsettings set "$PROMPT_KEY_SCHEMA" binding "<Control><Shift>space"
 fi
 
 echo "✅ Vpad on-demand setup complete!"
