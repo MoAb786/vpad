@@ -43,6 +43,7 @@ Comment=Local Whisper dictation (Ctrl+Space) and Prompt Mode (F9)
 Exec=/opt/vpad/vpad
 Icon=vpad
 Terminal=false
+StartupWMClass=vpad-desktop
 Categories=Utility;AudioVideo;
 EOF
 

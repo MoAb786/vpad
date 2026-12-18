@@ -213,15 +213,35 @@ def open_workspace_window(url: str) -> None:
             if Path(mac_bin).is_file():
                 candidates.append(mac_bin)
 
+    from apps.desktop.config import config
+
+    profile_dir = config.db_path.parent / "app-profile"
+    try:
+        profile_dir.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
+
     for exe in candidates:
         try:
+            cmd = [
+                exe,
+                f"--app={url}",
+                f"--user-data-dir={profile_dir}",
+                "--class=vpad-desktop",
+                "--name=vpad-desktop",
+                "--new-window",
+            ]
+            env = os.environ.copy()
+            if sys.platform.startswith("linux"):
+                env["CHROME_DESKTOP"] = "vpad-desktop.desktop"
             kwargs: dict[str, Any] = {
                 "stdout": subprocess.DEVNULL,
                 "stderr": subprocess.DEVNULL,
+                "env": env,
             }
             if os.name != "nt":
                 kwargs["start_new_session"] = True
-            subprocess.Popen([exe, f"--app={url}", "--new-window"], **kwargs)
+            subprocess.Popen(cmd, **kwargs)
             return
         except Exception:
             continue
