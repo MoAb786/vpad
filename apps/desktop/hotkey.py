@@ -166,6 +166,16 @@ class HotkeyController:
             mode=config.hotkey_mode,
             hold_threshold_ms=config.hold_threshold_ms,
         )
+        self._prompt_combo = parse_hotkey(config.prompt_hotkey) if config.prompt_hotkey else set()
+        self._prompt_sm = (
+            HotkeyStateMachine(
+                combo=self._prompt_combo,
+                mode=config.hotkey_mode,
+                hold_threshold_ms=config.hold_threshold_ms,
+            )
+            if self._prompt_combo and self._prompt_combo != self._combo
+            else None
+        )
         self._lock = threading.Lock()
 
         if os.getenv("XDG_SESSION_TYPE", "").lower() == "wayland":
@@ -201,8 +211,9 @@ class HotkeyController:
                     flush=True,
                 )
 
+        prompt_hint = f" | Prompt mode: '{config.prompt_hotkey}'" if self._prompt_sm else ""
         print(
-            f"[hotkey] Listening for '{config.hotkey}' (mode={config.hotkey_mode}). "
+            f"[hotkey] Listening for '{config.hotkey}' (mode={config.hotkey_mode}){prompt_hint}. "
             "Tap to toggle or hold for push-to-talk; Esc cancels.",
             flush=True,
         )
@@ -210,6 +221,8 @@ class HotkeyController:
     def sync_recording_state(self, is_recording: bool) -> None:
         with self._lock:
             self._sm.sync_recording_state(is_recording)
+            if self._prompt_sm:
+                self._prompt_sm.sync_recording_state(is_recording)
 
     def wait_for_modifiers_released(self, timeout: float = 0.35) -> None:
         """Wait briefly until Ctrl/Alt/Shift/Super are released before pasting."""
@@ -225,15 +238,22 @@ class HotkeyController:
         token = _normalize_pynput_key(key)
         with self._lock:
             event = self._sm.on_key_press(token)
+            prompt_event = self._prompt_sm.on_key_press(token) if self._prompt_sm else None
         if event and self._callback:
             self._callback(event)
+        elif prompt_event and self._callback:
+            mapped = "cancel" if prompt_event == "cancel" else f"{prompt_event}_prompt"
+            self._callback(mapped)
 
     def _on_release(self, key: Any) -> None:
         token = _normalize_pynput_key(key)
         with self._lock:
             event = self._sm.on_key_release(token)
+            prompt_event = self._prompt_sm.on_key_release(token) if self._prompt_sm else None
         if event and self._callback:
             self._callback(event)
+        elif prompt_event and self._callback:
+            self._callback(f"{prompt_event}_prompt")
 
     def stop(self) -> None:
         if self._listener:

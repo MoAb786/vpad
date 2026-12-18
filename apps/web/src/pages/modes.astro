@@ -46,7 +46,8 @@ import Base from '../layouts/Base.astro';
           id="engine-select"
           class="px-3 py-1.5 rounded-xl bg-canvas-pure border-2 border-ink text-xs font-bold text-ink"
         >
-          <option value="offline">Offline Local Rules (Free)</option>
+          <option value="offline">Offline Local Rules (Free · Instant)</option>
+          <option value="browser-llm">Browser Local LLM (SmolLM2-360M · No Key)</option>
           <option value="groq">BYOK Groq (llama-3.3-70b)</option>
           <option value="openai">BYOK OpenAI (gpt-4o-mini)</option>
         </select>
@@ -237,6 +238,13 @@ import Base from '../layouts/Base.astro';
         builtin: true,
       },
       {
+        id: 'builtin-prompt',
+        name: 'Prompt Engineer',
+        description: 'Convert rough spoken thoughts into a crisp, structured AI prompt.',
+        prompt: 'You are an expert prompt engineer. Convert the user\'s rough spoken request into a clear, concise, well-structured AI prompt ready to paste into any LLM. Output ONLY the final prompt.',
+        builtin: true,
+      },
+      {
         id: 'builtin-linkedin',
         name: 'LinkedIn Post',
         description: 'Structure ideas into an engaging hook, body, and takeaway.',
@@ -345,6 +353,15 @@ import Base from '../layouts/Base.astro';
       if (mode.id === 'builtin-code') {
         return `/**\n * ${cleaned}\n */`;
       }
+      if (mode.id === 'builtin-prompt') {
+        const goal = (clauses[0] || cleaned).replace(/^(?:hey|hi|okay|ok|so|please|can you|could you|i want you to|i need you to|help me)\s+/i, '');
+        const capGoal = goal.charAt(0).toUpperCase() + goal.slice(1);
+        const details = clauses.slice(1);
+        if (!details.length) {
+          return `Task: ${capGoal}.\n\nProvide a clear, accurate, and concise response.`;
+        }
+        return `Task: ${capGoal}.\n\nRequirements:\n${details.map((d) => `- ${d.charAt(0).toUpperCase() + d.slice(1)}`).join('\n')}\n\nOutput: Provide a clear, well-structured response.`;
+      }
       if (mode.id === 'builtin-linkedin') {
         const hook = clauses[0] || cleaned;
         const rest = clauses.slice(1).join('. ');
@@ -410,6 +427,35 @@ import Base from '../layouts/Base.astro';
       if (engine === 'offline') {
         outputEl.value = offlineTransform(expanded, mode);
         statusBadge.textContent = 'Offline Rules';
+        return;
+      }
+
+      if (engine === 'browser-llm') {
+        const w = window as unknown as { __vpadLlmPipe?: any };
+        statusBadge.textContent = w.__vpadLlmPipe
+          ? 'Running local LLM...'
+          : 'Downloading SmolLM2-360M (one-time cache)...';
+        try {
+          if (!w.__vpadLlmPipe) {
+            // @ts-ignore runtime CDN import so initial page load stays 0 KB
+            const { pipeline } = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+            w.__vpadLlmPipe = await pipeline('text-generation', 'HuggingFaceTB/SmolLM2-360M-Instruct', {
+              dtype: 'q4',
+            });
+          }
+          const messages = [
+            { role: 'system', content: `${mode.prompt} Output ONLY the transformed result.` },
+            { role: 'user', content: expanded },
+          ];
+          const res = await w.__vpadLlmPipe(messages, { max_new_tokens: 256, temperature: 0.2, do_sample: false });
+          const gen = res?.[0]?.generated_text;
+          const last = Array.isArray(gen) ? gen[gen.length - 1]?.content : String(gen || '');
+          outputEl.value = (last || '').trim() || offlineTransform(expanded, mode);
+          statusBadge.textContent = 'Browser LLM Done';
+        } catch {
+          outputEl.value = offlineTransform(expanded, mode);
+          statusBadge.textContent = 'Browser LLM failed — used Offline fallback';
+        }
         return;
       }
 

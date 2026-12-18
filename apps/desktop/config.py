@@ -117,6 +117,8 @@ class Config:
     # ── Hotkey & Interaction ────────────────────────────────────────────────
     # Hotkey (e.g. "ctrl+space", "ctrl+shift+space", "alt+space")
     hotkey: str = field(default_factory=lambda: _env_str("VPAD_HOTKEY", "VOICEFLOW_HOTKEY", _default_hotkey()))
+    # Prompt-conversion hotkey (speaks rough thoughts -> structured AI prompt)
+    prompt_hotkey: str = field(default_factory=lambda: _env_str("VPAD_PROMPT_HOTKEY", default="ctrl+alt+p"))
     # Hotkey mode:
     #   hybrid — quick tap (< threshold) toggles hands-free; hold >= threshold records while held
     #   toggle — press to start, press again to stop

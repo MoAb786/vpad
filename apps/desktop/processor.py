@@ -309,13 +309,18 @@ def _build_ai_system_prompt(context: AppContext, vocab: list[str]) -> str:
     )
 
 
-def _ai_cleanup(text: str, context: AppContext, dictionary: PersonalDictionary) -> str | None:
+def _ai_cleanup(
+    text: str,
+    context: AppContext,
+    dictionary: PersonalDictionary,
+    sys_prompt_override: str | None = None,
+) -> str | None:
     provider = _select_ai_provider()
     if provider == "none" or not text.strip():
         return None
 
     vocab = dictionary.reload_if_changed().vocabulary
-    sys_prompt = _build_ai_system_prompt(context, vocab)
+    sys_prompt = sys_prompt_override or _build_ai_system_prompt(context, vocab)
     timeout = config.ai_timeout_s
 
     try:
@@ -444,3 +449,63 @@ def process(raw: str, context: AppContext | None = None) -> str:
     """Backwards-compatible entry point returning cleaned text string."""
     text, _ = process_with_mode(raw, context=context)
     return text
+
+
+_PROMPT_INTRO_RE = re.compile(
+    r"^(?:(?:hey|hi|okay|ok|so|please|can you|could you|would you|i want you to|i need you to|help me|write a prompt (?:to|for)|make a prompt (?:to|for))\s+)+",
+    flags=re.IGNORECASE,
+)
+
+
+def convert_to_prompt_local(cleaned: str) -> str:
+    """
+    Convert rough spoken language into a clean, structured AI prompt locally
+    with zero external API calls.
+    """
+    text = cleaned.strip()
+    if not text:
+        return ""
+
+    stripped = _PROMPT_INTRO_RE.sub("", text).strip()
+    if stripped:
+        text = stripped[0].upper() + stripped[1:]
+
+    # Split into sentences/clauses to separate main goal from constraints/details
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+|\n+", text) if p.strip()]
+    if len(parts) <= 1:
+        # Short single-sentence request -> clean imperative prompt
+        goal = text.rstrip(".")
+        return f"Task: {goal}.\n\nProvide a clear, accurate, and concise response."
+
+    goal = parts[0].rstrip(".")
+    details = parts[1:]
+    bullets = "\n".join(f"- {d.rstrip('.')}" for d in details)
+    return f"Task: {goal}.\n\nRequirements:\n{bullets}\n\nOutput: Provide a clear, well-structured response."
+
+
+def convert_to_prompt(
+    raw: str,
+    context: AppContext | None = None,
+    use_ai: bool = True,
+) -> Tuple[str, str]:
+    """
+    Clean raw speech and convert it into a structured AI prompt.
+    Uses configured AI provider if available, otherwise falls back to local structuring.
+    Returns `(prompt_text, processing_mode)` where mode is `'ai-prompt'` or `'local-prompt'`.
+    """
+    ctx = context or AppContext()
+    cleaned = deterministic_process(raw, context=ctx)
+    if not cleaned:
+        return "", "local-prompt"
+
+    if use_ai and config.ai_provider != "none":
+        sys_prompt = (
+            "You are an expert prompt engineer. Convert the user's rough spoken request "
+            "into a clear, concise, well-structured AI prompt ready to paste into any LLM. "
+            "Preserve all technical details and intent. Output ONLY the final prompt."
+        )
+        ai_out = _ai_cleanup(cleaned, ctx, _dictionary, sys_prompt_override=sys_prompt)
+        if ai_out:
+            return _dictionary.apply(ai_out.strip()), "ai-prompt"
+
+    return convert_to_prompt_local(cleaned), "local-prompt"

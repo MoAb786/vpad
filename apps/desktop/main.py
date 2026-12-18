@@ -29,7 +29,7 @@ from apps.desktop.dictionary import PersonalDictionary
 from apps.desktop.hotkey import HotkeyController
 from apps.desktop.indicator import IndicatorHUD
 from apps.desktop.injector import inject
-from apps.desktop.processor import process_with_mode
+from apps.desktop.processor import convert_to_prompt, process_with_mode
 from apps.desktop.recorder import Recorder, play_cue
 from apps.desktop.sync import SyncWorker
 from apps.desktop.transcriber import Transcriber
@@ -39,6 +39,7 @@ class Agent:
     def __init__(self, one_shot: bool = False) -> None:
         self._one_shot = one_shot
         self._recording = False
+        self._prompt_mode = False
         self._active_context = AppContext()
         self._db = Database()
         self._dictionary = PersonalDictionary()
@@ -97,8 +98,10 @@ class Agent:
             if event == "quit":
                 break
             elif event == "start":
-                self._handle_start()
-            elif event == "stop":
+                self._handle_start(prompt_mode=False)
+            elif event == "start_prompt":
+                self._handle_start(prompt_mode=True)
+            elif event in ("stop", "stop_prompt"):
                 self._handle_stop()
             elif event == "cancel":
                 self._handle_cancel()
@@ -109,12 +112,13 @@ class Agent:
             self._live_thread.join(timeout=1.5)
         self._live_thread = None
 
-    def _handle_start(self) -> None:
+    def _handle_start(self, prompt_mode: bool = False) -> None:
         if self._recording:
             return
 
         self._active_context = get_active_context()
-        ctx_label = self._active_context.category
+        self._prompt_mode = prompt_mode
+        ctx_label = "prompt" if prompt_mode else self._active_context.category
         prompt = self._dictionary.build_whisper_prompt(self._active_context.prompt_hint)
 
         try:
@@ -150,6 +154,7 @@ class Agent:
         if not self._recording:
             return
         self._recording = False
+        self._prompt_mode = False
         self._hotkey.sync_recording_state(False)
         self._stop_live_thread()
         self._recorder.cancel()
@@ -169,14 +174,16 @@ class Agent:
         if not self._recording:
             return
 
+        is_prompt_mode = self._prompt_mode
         self._recording = False
+        self._prompt_mode = False
         self._hotkey.sync_recording_state(False)
         self._stop_live_thread()
         audio = self._recorder.stop()
         play_cue("stop")
 
         ctx = self._active_context
-        ctx_label = ctx.category
+        ctx_label = "prompt" if is_prompt_mode else ctx.category
 
         if audio.size == 0:
             print("⚠️  No audio captured.", flush=True)
@@ -204,9 +211,13 @@ class Agent:
             self._finish_one_shot(1.0)
             return
 
-        processed, proc_mode = process_with_mode(text, context=ctx)
+        if is_prompt_mode:
+            processed, proc_mode = convert_to_prompt(text, context=ctx)
+            mode_badge = "PROMPT"
+        else:
+            processed, proc_mode = process_with_mode(text, context=ctx)
+            mode_badge = "AI" if proc_mode == "ai-cleaned" else "LOCAL"
         elapsed = time.perf_counter() - t0
-        mode_badge = "AI" if proc_mode == "ai-cleaned" else "LOCAL"
         print(
             f'✅ "{processed.strip()}" ({language}, {proc_mode}, {elapsed:.2f}s)',
             flush=True,

@@ -66,10 +66,30 @@ import Base from '../layouts/Base.astro';
           id="stt-engine-select"
           class="w-full px-3.5 py-2 rounded-xl bg-surface-soft border-2 border-ink text-xs font-bold text-ink"
         >
-          <option value="groq">Groq Whisper (Free API · Fastest)</option>
-          <option value="moonshine">Browser Local (Moonshine-Tiny · No Key, ~35 MB)</option>
+          <option value="groq">Groq Whisper (Free BYO Key · Fastest · 99+ Languages)</option>
+          <option value="moonshine">Browser Local English (Moonshine-Tiny · No Key, ~35 MB)</option>
+          <option value="whisper-base">Browser Local Multilingual (Whisper Base · No Key, 99+ Languages)</option>
           <option value="openai">OpenAI Whisper (Optional · Paid API)</option>
         </select>
+        <div class="flex items-center justify-between gap-2">
+          <label for="stt-lang-select" class="text-[11px] font-bold uppercase tracking-wider text-ink shrink-0">Language</label>
+          <select
+            id="stt-lang-select"
+            class="flex-1 px-3 py-1.5 rounded-xl bg-surface-soft border-2 border-ink text-xs font-bold text-ink"
+          >
+            <option value="auto">Auto-Detect</option>
+            <option value="en">English (en)</option>
+            <option value="es">Spanish (es)</option>
+            <option value="fr">French (fr)</option>
+            <option value="de">German (de)</option>
+            <option value="hi">Hindi (hi)</option>
+            <option value="ur">Urdu (ur)</option>
+            <option value="ar">Arabic (ar)</option>
+            <option value="pt">Portuguese (pt)</option>
+            <option value="zh">Chinese (zh)</option>
+            <option value="ja">Japanese (ja)</option>
+          </select>
+        </div>
         <div id="stt-key-wrap" class="space-y-1.5">
           <input
             id="stt-api-key"
@@ -283,9 +303,13 @@ import Base from '../layouts/Base.astro';
       }
     });
 
+    function isLocalEngine(val: string) {
+      return val === 'moonshine' || val === 'whisper-base';
+    }
+
     function loadKeyForEngine() {
       const val = engineSel.value;
-      if (val === 'moonshine') {
+      if (isLocalEngine(val)) {
         keyWrap.classList.add('hidden');
       } else {
         keyWrap.classList.remove('hidden');
@@ -299,7 +323,7 @@ import Base from '../layouts/Base.astro';
     loadKeyForEngine();
     engineSel.addEventListener('change', loadKeyForEngine);
     apiKeyInput.addEventListener('input', () => {
-      if (engineSel.value !== 'moonshine') {
+      if (!isLocalEngine(engineSel.value)) {
         localStorage.setItem(`vpad_${engineSel.value}_key`, apiKeyInput.value.trim());
       }
     });
@@ -331,8 +355,9 @@ import Base from '../layouts/Base.astro';
       }
 
       const engine = engineSel.value;
-      if (engine !== 'moonshine' && !apiKeyInput.value.trim()) {
-        window.alert(`Please enter your ${engine.toUpperCase()} API key or switch to Browser Local (Moonshine-Tiny).`);
+      const lang = (document.getElementById('stt-lang-select') as HTMLSelectElement | null)?.value || 'auto';
+      if (!isLocalEngine(engine) && !apiKeyInput.value.trim()) {
+        window.alert(`Please enter your ${engine.toUpperCase()} API key or switch to a Browser Local model.`);
         return;
       }
 
@@ -354,6 +379,24 @@ import Base from '../layouts/Base.astro';
           const audio16k = await decodeAudioTo16kMono(activeBlob);
           const result = await moonshinePipe(audio16k);
           rawText = Array.isArray(result) ? result.map((r: any) => r.text).join(' ') : (result?.text || '');
+        } else if (engine === 'whisper-base') {
+          const w = window as unknown as { __vpadWhisperPipe?: any };
+          statusEl.textContent = w.__vpadWhisperPipe
+            ? 'Transcribing locally (Whisper Base)...'
+            : 'Downloading Whisper Base (~110 MB, one-time browser cache)...';
+          if (!w.__vpadWhisperPipe) {
+            // @ts-ignore runtime CDN import so initial page load stays 0 KB
+            const { pipeline } = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+            w.__vpadWhisperPipe = await pipeline('automatic-speech-recognition', 'onnx-community/whisper-base', {
+              dtype: 'q8',
+            });
+          }
+          statusEl.textContent = 'Running multilingual local inference...';
+          const audio16k = await decodeAudioTo16kMono(activeBlob);
+          const opts: Record<string, unknown> = { task: 'transcribe' };
+          if (lang !== 'auto') opts.language = lang;
+          const result = await w.__vpadWhisperPipe(audio16k, opts);
+          rawText = Array.isArray(result) ? result.map((r: any) => r.text).join(' ') : (result?.text || '');
         } else {
           statusEl.textContent = 'Uploading & transcribing...';
           const isGroq = engine === 'groq';
@@ -363,6 +406,7 @@ import Base from '../layouts/Base.astro';
           const form = new FormData();
           form.append('file', activeBlob, activeFileName);
           form.append('model', isGroq ? 'whisper-large-v3-turbo' : 'whisper-1');
+          if (lang !== 'auto') form.append('language', lang);
 
           const res = await fetch(url, {
             method: 'POST',

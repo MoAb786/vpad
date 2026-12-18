@@ -362,6 +362,19 @@ class TestCrossPlatformHelpers(unittest.TestCase):
             self.assertTrue(_trigger_paste(is_terminal=False))
             fake_kb.pressed.assert_called_with("CTRL")
 
+    def test_convert_to_prompt_local_and_fallback(self):
+        from apps.desktop.processor import convert_to_prompt
+
+        out, mode = convert_to_prompt(
+            "um hey can you build a python script to parse csv files. Keep it fast. Add unit tests.",
+            use_ai=False,
+        )
+        self.assertEqual(mode, "local-prompt")
+        self.assertIn("Task: Build a python script to parse csv files.", out)
+        self.assertIn("Requirements:", out)
+        self.assertIn("- Keep it fast", out)
+        self.assertIn("- Add unit tests", out)
+
 
 if __name__ == "__main__":
     unittest.main()
