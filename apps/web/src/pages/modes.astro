@@ -481,7 +481,7 @@ import Base from '../layouts/Base.astro';
 
         const key = byokInput.value.trim();
         if (!key) {
-          window.alert(`Enter your ${engine.toUpperCase()} API key or switch to Offline Local Rules / Browser Local LLM.`);
+          (window as any).vpadToast?.(`Enter your ${engine.toUpperCase()} API key or switch to Offline Local Rules / Browser Local LLM.`, 'warn');
           return;
         }
 
@@ -508,10 +508,13 @@ import Base from '../layouts/Base.astro';
       const body = outputEl.value.trim();
       if (!body) return;
       await saveNoteLocalFirst({
+        id: crypto.randomUUID(),
         title: `${getSelectedMode().name} — ${new Date().toLocaleDateString()}`,
         body,
+        updated_at: new Date().toISOString(),
       });
       statusBadge.textContent = 'Saved to Notes!';
+      (window as any).vpadToast?.('Saved to Notes!', 'ok');
     });
 
     document.getElementById('send-to-tasks-btn')?.addEventListener('click', async () => {

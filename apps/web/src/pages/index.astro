@@ -59,16 +59,16 @@ import SyncStatus from '../components/SyncStatus.astro';
     <div class="bg-signature-yellow text-ink border-2 border-ink rounded-2xl p-6 shadow-editorial-pop relative overflow-hidden flex flex-col justify-between">
       <div>
         <div class="inline-block px-2 py-0.5 bg-ink text-white text-[10px] font-mono font-bold tracking-widest uppercase rounded mb-3">
-          01 / Model
+          01 / Multilingual STT
         </div>
-        <div class="text-2xl font-display font-black tracking-tight">base.en Quantized</div>
+        <div class="text-2xl font-display font-black tracking-tight">base / small Whisper</div>
         <p class="text-xs text-ink/85 mt-2 font-medium leading-relaxed">
-          High accuracy whisper transcription with zero repeat loops, low memory footprint, and local privacy.
+          High-accuracy local Whisper transcription supporting 99+ languages (<code class="font-mono">base</code> / <code class="font-mono">small</code>) or ultra-fast English (<code class="font-mono">base.en</code>) with zero audio leaks.
         </p>
       </div>
       <div class="mt-6 pt-4 border-t-2 border-ink/20 flex items-center justify-between text-xs font-bold">
-        <span>Offline-First</span>
-        <span class="font-mono text-[11px] bg-canvas-pure px-2 py-0.5 rounded border border-ink">~140MB RAM</span>
+        <span>99+ Languages</span>
+        <span class="font-mono text-[11px] bg-canvas-pure px-2 py-0.5 rounded border border-ink">~140–250MB RAM</span>
       </div>
     </div>
 
@@ -76,16 +76,16 @@ import SyncStatus from '../components/SyncStatus.astro';
     <div class="bg-signature-coral text-white border-2 border-ink rounded-2xl p-6 shadow-editorial-pop relative overflow-hidden flex flex-col justify-between">
       <div>
         <div class="inline-block px-2 py-0.5 bg-white text-ink text-[10px] font-mono font-bold tracking-widest uppercase rounded mb-3">
-          02 / Hotkey
+          02 / Hotkeys &amp; Prompt Mode
         </div>
-        <div class="text-2xl font-display font-black tracking-tight">Ctrl + Space</div>
+        <div class="text-2xl font-display font-black tracking-tight">Ctrl+Space · F9</div>
         <p class="text-xs text-white/95 mt-2 font-medium leading-relaxed">
-          Floating non-focus-stealing indicator with immediate text injection into terminal, VS Code, or browser.
+          Press <kbd class="px-1 bg-white/20 rounded font-mono">Ctrl+Space</kbd> (<kbd class="px-1 bg-white/20 rounded font-mono">Ctrl+Shift+Space</kbd> macOS) to dictate, or <kbd class="px-1 bg-white/20 rounded font-mono">F9</kbd> for <strong>Prompt Mode</strong> (turns rough speech into a structured AI prompt).
         </p>
       </div>
       <div class="mt-6 pt-4 border-t-2 border-white/20 flex items-center justify-between text-xs font-bold">
-        <span>HUD Indicator</span>
-        <span class="font-mono text-[11px] bg-signature-yellow text-ink px-2 py-0.5 rounded border border-ink">Active</span>
+        <span>Dictation + Prompt Mode</span>
+        <span class="font-mono text-[11px] bg-signature-yellow text-ink px-2 py-0.5 rounded border border-ink">F9 Ready</span>
       </div>
     </div>
 
@@ -247,7 +247,7 @@ import SyncStatus from '../components/SyncStatus.astro';
           </div>
           <h3 class="font-display font-black text-lg text-ink">Audio File Transcriber</h3>
           <p class="text-xs text-body mt-1.5 leading-relaxed">
-            Transcribe MP3, WAV, M4A, or browser voice memos via free Groq Whisper or lightweight local Moonshine AI.
+            Transcribe MP3, WAV, M4A, or browser voice memos in 99+ languages via local Whisper Base, Moonshine-Tiny, or free Groq Whisper.
           </p>
         </div>
       </a>

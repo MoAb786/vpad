@@ -299,7 +299,7 @@ import Base from '../layouts/Base.astro';
         recBtn.textContent = 'Stop Recording';
         recBtn.classList.add('bg-ink');
       } catch {
-        window.alert('Microphone permission denied or unavailable.');
+        (window as any).vpadToast?.('Microphone permission denied or unavailable.', 'warn');
       }
     });
 
@@ -350,14 +350,14 @@ import Base from '../layouts/Base.astro';
 
     transcribeBtn.addEventListener('click', async () => {
       if (!activeBlob) {
-        window.alert('Please drop an audio file or record a voice memo first.');
+        (window as any).vpadToast?.('Please drop an audio file or record a voice memo first.', 'warn');
         return;
       }
 
       const engine = engineSel.value;
       const lang = (document.getElementById('stt-lang-select') as HTMLSelectElement | null)?.value || 'auto';
       if (!isLocalEngine(engine) && !apiKeyInput.value.trim()) {
-        window.alert(`Please enter your ${engine.toUpperCase()} API key or switch to a Browser Local model.`);
+        (window as any).vpadToast?.(`Please enter your ${engine.toUpperCase()} API key or switch to a Browser Local model.`, 'warn');
         return;
       }
 
@@ -443,10 +443,13 @@ import Base from '../layouts/Base.astro';
       const text = outputEl.value.trim();
       if (!text) return;
       await saveNoteLocalFirst({
+        id: crypto.randomUUID(),
         title: `Transcript — ${activeFileName}`,
         body: text,
+        updated_at: new Date().toISOString(),
       });
       statusEl.textContent = 'Saved as Note!';
+      (window as any).vpadToast?.('Saved to Notes!', 'ok');
     });
 
     document.getElementById('save-transcript-history-btn')?.addEventListener('click', async () => {

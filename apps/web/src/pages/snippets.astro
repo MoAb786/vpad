@@ -390,7 +390,7 @@ import Base from '../layouts/Base.astro';
         });
         render();
       } catch {
-        window.alert('Invalid dictionary.json file.');
+        (window as any).vpadToast?.('Invalid dictionary.json file.', 'warn');
       }
     });
 

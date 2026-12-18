@@ -156,7 +156,9 @@ echo.
 echo Or launch silently in the background:
 echo   start "" ".venv\Scripts\pythonw.exe" -m apps.desktop.main
 echo.
-echo Default hotkey: Ctrl + Space ^(Esc cancels^)
-echo List microphones: .venv\Scripts\vpad.exe --list-devices
+echo Default hotkey    : Ctrl + Space ^(Esc cancels^)
+echo Prompt Mode hotkey: F9 ^(converts rough speech to structured prompt^)
+echo Multi-language tip: Set VPAD_MODEL=base ^(or small^) in .env for 99+ languages
+echo List microphones  : .venv\Scripts\vpad.exe --list-devices
 echo.
 endlocal

@@ -397,17 +397,24 @@ export async function deleteAudioLocalFirst(id: string): Promise<void> {
   void apiFetch(`/api/audio/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-export async function saveNoteLocalFirst(note: Omit<CachedNote, 'sync_status'>): Promise<CachedNote> {
-  const pendingNote: CachedNote = { ...note, sync_status: 'pending' };
+export async function saveNoteLocalFirst(
+  note: Omit<CachedNote, 'sync_status' | 'id' | 'updated_at'> & { id?: string; updated_at?: string }
+): Promise<CachedNote> {
+  const fullNote: Omit<CachedNote, 'sync_status'> = {
+    ...note,
+    id: note.id || crypto.randomUUID(),
+    updated_at: note.updated_at || new Date().toISOString(),
+  };
+  const pendingNote: CachedNote = { ...fullNote, sync_status: 'pending' };
   await cacheNote(pendingNote);
 
   // Fire-and-sync cleanly in background/bounded call
   void apiFetch('/api/notes', {
     method: 'POST',
-    body: JSON.stringify(note),
+    body: JSON.stringify(fullNote),
   }).then(async (res) => {
     if (res) {
-      await cacheNote({ ...note, sync_status: 'synced' });
+      await cacheNote({ ...fullNote, sync_status: 'synced' });
     }
   });
 

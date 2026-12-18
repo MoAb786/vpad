@@ -84,7 +84,7 @@ if command -v gsettings >/dev/null 2>&1; then
   fi
   gsettings set "$PROMPT_KEY_SCHEMA" name "Vpad Prompt Mode"
   gsettings set "$PROMPT_KEY_SCHEMA" command "$TOGGLE_CMD --prompt"
-  gsettings set "$PROMPT_KEY_SCHEMA" binding "<Super>space"
+  gsettings set "$PROMPT_KEY_SCHEMA" binding "F9"
 fi
 
 echo "✅ Vpad on-demand setup complete!"
