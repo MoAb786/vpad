@@ -27,10 +27,11 @@ def _default_hotkey() -> str:
 
 
 def _default_prompt_hotkey() -> str:
-    # Avoid Ctrl+Alt+<letter> which emits ^[ escape sequences in terminals.
+    # Avoid Ctrl+Shift+Space (^@ in terminals) and Ctrl+Alt+<letter> (^[^P).
+    # Super/Win+Space works cleanly on Linux; F9 avoids Spotlight (Cmd+Space) on macOS.
     if sys.platform == "darwin":
         return "f9"
-    return "ctrl+shift+space"
+    return "super+space"
 
 
 def _migrate_if_needed(legacy_path: Path, target_path: Path) -> Path:
