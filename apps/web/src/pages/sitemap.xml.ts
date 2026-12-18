@@ -50,7 +50,7 @@ const SECTIONS: { comment: string; entries: SitemapEntry[] }[] = [
 ];
 
 export const GET: APIRoute = ({ site }) => {
-  const base = (site?.toString() || 'https://vpad.app').replace(/\/$/, '');
+  const base = (site?.toString() || 'https://vpad.moab.workers.dev').replace(/\/$/, '');
   const sectionsXml = SECTIONS.map(({ comment, entries }) => {
     const urls = entries
       .map(
