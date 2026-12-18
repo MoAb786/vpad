@@ -458,7 +458,7 @@ import Base from '../layouts/Base.astro';
             if (!w.__vpadLlmPipe) {
               // @ts-ignore runtime CDN import so initial page load stays 0 KB
               const { pipeline } = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
-              w.__vpadLlmPipe = await pipeline('text-generation', 'HuggingFaceTB/SmolLM2-360M-Instruct', {
+              w.__vpadLlmPipe = await pipeline('text-generation', 'onnx-community/SmolLM2-360M-Instruct-ONNX', {
                 dtype: 'q4',
               });
             }
@@ -471,7 +471,8 @@ import Base from '../layouts/Base.astro';
             const last = Array.isArray(gen) ? gen[gen.length - 1]?.content : String(gen || '');
             outputEl.value = (last || '').trim() || offlineTransform(expanded, mode);
             statusBadge.textContent = `Browser LLM · ${mode.name}`;
-          } catch {
+          } catch (err) {
+            console.error('[vpad-modes] Browser LLM error:', err);
             outputEl.value = offlineTransform(expanded, mode);
             statusBadge.textContent = 'Browser LLM failed — used Offline fallback';
           }
