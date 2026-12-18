@@ -54,9 +54,10 @@ import Base from '../layouts/Base.astro';
         <input
           id="byok-key-input"
           type="password"
-          placeholder="Optional API key (local only)..."
+          placeholder="Paste API key (saved locally)..."
           class="hidden px-3 py-1.5 rounded-xl bg-canvas-pure border-2 border-ink text-xs font-bold text-ink placeholder:text-muted w-52"
         />
+        <span id="byok-hint" class="hidden text-[11px] font-bold text-ink"></span>
         <button
           id="run-mode-btn"
           type="button"
@@ -307,6 +308,9 @@ import Base from '../layouts/Base.astro';
         card.addEventListener('click', () => {
           selectedModeId = card.dataset.modeId!;
           renderModes();
+          if (inputEl.value.trim() && engineSelect.value === 'offline') {
+            document.getElementById('run-mode-btn')?.click();
+          }
         });
       });
 
@@ -399,15 +403,27 @@ import Base from '../layouts/Base.astro';
       return data.choices?.[0]?.message?.content?.trim() || '';
     }
 
-    engineSelect.addEventListener('change', () => {
+    const byokHint = document.getElementById('byok-hint') as HTMLSpanElement | null;
+
+    function syncEngineHint() {
       const val = engineSelect.value;
-      if (val === 'offline') {
-        byokInput.classList.add('hidden');
-      } else {
+      if (val === 'groq' || val === 'openai') {
         byokInput.classList.remove('hidden');
         byokInput.value = localStorage.getItem(`vpad_${val}_key`) || '';
+        if (byokHint) {
+          byokHint.classList.remove('hidden');
+          byokHint.innerHTML =
+            val === 'groq'
+              ? '<a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" class="underline text-signature-coral hover:text-ink">Get free Groq key →</a>'
+              : '<span>Stored locally in browser</span>';
+        }
+      } else {
+        byokInput.classList.add('hidden');
+        if (byokHint) byokHint.classList.add('hidden');
       }
-    });
+    }
+    syncEngineHint();
+    engineSelect.addEventListener('change', syncEngineHint);
 
     byokInput.addEventListener('input', () => {
       const val = engineSelect.value;
@@ -419,6 +435,7 @@ import Base from '../layouts/Base.astro';
     document.getElementById('run-mode-btn')?.addEventListener('click', async () => {
       const raw = inputEl.value.trim();
       if (!raw) return;
+      const runBtn = document.getElementById('run-mode-btn') as HTMLButtonElement | null;
       const dict = (await getCachedDictionary()) || getDefaultDictionary();
       const expanded = applyDictionaryToText(raw, dict);
       const mode = getSelectedMode();
@@ -426,52 +443,57 @@ import Base from '../layouts/Base.astro';
 
       if (engine === 'offline') {
         outputEl.value = offlineTransform(expanded, mode);
-        statusBadge.textContent = 'Offline Rules';
+        statusBadge.textContent = `Offline Rules · ${mode.name}`;
         return;
       }
 
-      if (engine === 'browser-llm') {
-        const w = window as unknown as { __vpadLlmPipe?: any };
-        statusBadge.textContent = w.__vpadLlmPipe
-          ? 'Running local LLM...'
-          : 'Downloading SmolLM2-360M (one-time cache)...';
-        try {
-          if (!w.__vpadLlmPipe) {
-            // @ts-ignore runtime CDN import so initial page load stays 0 KB
-            const { pipeline } = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
-            w.__vpadLlmPipe = await pipeline('text-generation', 'HuggingFaceTB/SmolLM2-360M-Instruct', {
-              dtype: 'q4',
-            });
+      if (runBtn) runBtn.disabled = true;
+      try {
+        if (engine === 'browser-llm') {
+          const w = window as unknown as { __vpadLlmPipe?: any };
+          statusBadge.textContent = w.__vpadLlmPipe
+            ? 'Running local LLM...'
+            : 'Downloading SmolLM2-360M (one-time cache)...';
+          try {
+            if (!w.__vpadLlmPipe) {
+              // @ts-ignore runtime CDN import so initial page load stays 0 KB
+              const { pipeline } = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+              w.__vpadLlmPipe = await pipeline('text-generation', 'HuggingFaceTB/SmolLM2-360M-Instruct', {
+                dtype: 'q4',
+              });
+            }
+            const messages = [
+              { role: 'system', content: `${mode.prompt} Output ONLY the transformed result.` },
+              { role: 'user', content: expanded },
+            ];
+            const res = await w.__vpadLlmPipe(messages, { max_new_tokens: 256, temperature: 0.2, do_sample: false });
+            const gen = res?.[0]?.generated_text;
+            const last = Array.isArray(gen) ? gen[gen.length - 1]?.content : String(gen || '');
+            outputEl.value = (last || '').trim() || offlineTransform(expanded, mode);
+            statusBadge.textContent = `Browser LLM · ${mode.name}`;
+          } catch {
+            outputEl.value = offlineTransform(expanded, mode);
+            statusBadge.textContent = 'Browser LLM failed — used Offline fallback';
           }
-          const messages = [
-            { role: 'system', content: `${mode.prompt} Output ONLY the transformed result.` },
-            { role: 'user', content: expanded },
-          ];
-          const res = await w.__vpadLlmPipe(messages, { max_new_tokens: 256, temperature: 0.2, do_sample: false });
-          const gen = res?.[0]?.generated_text;
-          const last = Array.isArray(gen) ? gen[gen.length - 1]?.content : String(gen || '');
-          outputEl.value = (last || '').trim() || offlineTransform(expanded, mode);
-          statusBadge.textContent = 'Browser LLM Done';
+          return;
+        }
+
+        const key = byokInput.value.trim();
+        if (!key) {
+          window.alert(`Enter your ${engine.toUpperCase()} API key or switch to Offline Local Rules / Browser Local LLM.`);
+          return;
+        }
+
+        statusBadge.textContent = 'Transforming...';
+        try {
+          outputEl.value = await runByokLLM(engine as 'groq' | 'openai', key, mode.prompt, expanded);
+          statusBadge.textContent = `${engine.toUpperCase()} · ${mode.name}`;
         } catch {
           outputEl.value = offlineTransform(expanded, mode);
-          statusBadge.textContent = 'Browser LLM failed — used Offline fallback';
+          statusBadge.textContent = 'API failed — used Offline fallback';
         }
-        return;
-      }
-
-      const key = byokInput.value.trim();
-      if (!key) {
-        window.alert(`Enter your ${engine.toUpperCase()} API key or switch to Offline Local Rules.`);
-        return;
-      }
-
-      statusBadge.textContent = 'Transforming...';
-      try {
-        outputEl.value = await runByokLLM(engine as 'groq' | 'openai', key, mode.prompt, expanded);
-        statusBadge.textContent = `${engine.toUpperCase()} Done`;
-      } catch {
-        outputEl.value = offlineTransform(expanded, mode);
-        statusBadge.textContent = 'API failed — used Offline fallback';
+      } finally {
+        if (runBtn) runBtn.disabled = false;
       }
     });
 
